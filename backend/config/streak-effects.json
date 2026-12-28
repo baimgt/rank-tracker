@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "enabled": true,
+  "soundEnabled": false,
+  "volume": 0.5,
+  "persistentAura": true,
+  "maxConcurrentEffects": 1,
+  "maxQueue": 3,
+  "maxTimelineMs": 10000,
+  "tiers": [
+    {
+      "threshold": 1,
+      "title": "FIRST VICTORY",
+      "animation": "star_halo",
+      "color": "#55E5A5",
+      "durationMs": 2000,
+      "sound": "victory_chime.mp3"
+    },
+    {
+      "threshold": 2,
+      "title": "DOUBLE WIN",
+      "animation": "double_wave",
+      "color": "#62DFFF",
+      "durationMs": 2500,
+      "sound": "double_chime.mp3"
+    },
+    {
+      "threshold": 3,
+      "title": "TRIPLE WIN",
+      "animation": "fire_ring",
+      "color": "#FFAD45",
+      "durationMs": 3000,
+      "sound": "fire_ignition.mp3"
+    },
+    {
+      "threshold": 4,
+      "title": "UNSTOPPABLE",
+      "animation": "fire_lightning",
+      "color": "#FF7545",
+      "durationMs": 3000,
+      "sound": "electric_impact.mp3"
+    },
+    {
+      "threshold": 5,
+      "title": "DOMINATING",
+      "animation": "fire_burst",
+      "color": "#FF5368",
+      "durationMs": 4000,
+      "sound": "cinematic_impact.mp3"
+    },
+    {
+      "threshold": 6,
+      "title": "MONSTER STREAK",
+      "animation": "purple_vortex",
+      "color": "#BE8AFF",
+      "durationMs": 4000,
+      "sound": "deep_pulse.mp3"
+    },
+    {
+      "threshold": 7,
+      "title": "GODLIKE",
+      "animation": "gold_lightning",
+      "color": "#FFD36C",
+      "durationMs": 4000,
+      "sound": "thunder.mp3"
+    },
+    {
+      "threshold": 8,
+      "title": "LEGENDARY",
+      "animation": "gold_crown",
+      "color": "#FFDD91",
+      "durationMs": 5000,
+      "sound": "crown_chime.mp3"
+    },
+    {
+      "threshold": 10,
+      "title": "MYTHICAL RAMPAGE",
+      "animation": "dragon_fire",
+      "color": "#FF6464",
+      "durationMs": 5000,
+      "sound": "dragon_roar.mp3"
+    },
+    {
+      "threshold": 15,
+      "title": "IMMORTAL FORCE",
+      "animation": "crystal_wings",
+      "color": "#B0DFFF",
+      "durationMs": 6000,
+      "sound": "crystal_impact.mp3"
+    },
+    {
+      "threshold": 20,
+      "title": "BEYOND GODLIKE",
+      "animation": "cosmic_portal",
+      "color": "#DF9AFF",
+      "durationMs": 6000,
+      "sound": "cosmic_explosion.mp3"
+    },
+    {
+      "threshold": 25,
+      "title": "ABSOLUTE DOMINATION",
+      "animation": "royal_dragon",
+      "color": "#FFE2A0",
+      "durationMs": 7000,
+      "sound": "royal_fanfare.mp3"
+    },
+    {
+      "threshold": 30,
+      "title": "THE UNDEFEATED",
+      "animation": "celestial_burst",
+      "color": "#FFFFFF",
+      "durationMs": 8000,
+      "sound": "celestial_impact.mp3"
+    }
+  ],
+  "auras": [
+    {
+      "min": 0,
+      "effect": "normal"
+    },
+    {
+      "min": 3,
+      "effect": "orange_glow"
+    },
+    {
+      "min": 5,
+      "effect": "fire_border"
+    },
+    {
+      "min": 7,
+      "effect": "gold_lightning"
+    },
+    {
+      "min": 10,
+      "effect": "dragon_fire"
+    },
+    {
+      "min": 15,
+      "effect": "crystal"
+    },
+    {
+      "min": 20,
+      "effect": "galaxy"
+    },
+    {
+      "min": 25,
+      "effect": "royal_gold"
+    },
+    {
+      "min": 30,
+      "effect": "celestial"
+    }
+  ],
+  "broken": [
+    {
+      "minPrevious": 1,
+      "title": "DEFEAT",
+      "animation": "red_fade",
+      "durationMs": 2000
+    },
+    {
+      "minPrevious": 3,
+      "title": "FLAME EXTINGUISHED",
+      "animation": "fire_fade",
+      "durationMs": 2000
+    },
+    {
+      "minPrevious": 5,
+      "title": "STREAK BROKEN",
+      "animation": "ring_break",
+      "durationMs": 3000
+    },
+    {
+      "minPrevious": 8,
+      "title": "LEGENDARY FALLEN",
+      "animation": "crown_fade",
+      "durationMs": 3000
+    },
+    {
+      "minPrevious": 10,
+      "title": "RAMPAGE ENDED",
+      "animation": "dragon_fade",
+      "durationMs": 3500
+    },
+    {
+      "minPrevious": 15,
+      "title": "IMMORTAL FALLEN",
+      "animation": "crystal_break",
+      "durationMs": 4000
+    },
+    {
+      "minPrevious": 20,
+      "title": "GODLIKE SHUTDOWN",
+      "animation": "portal_close",
+      "durationMs": 4000
+    },
+    {
+      "minPrevious": 25,
+      "title": "KINGDOM FALLEN",
+      "animation": "royal_dust",
+      "durationMs": 4000
+    },
+    {
+      "minPrevious": 30,
+      "title": "END OF AN ERA",
+      "animation": "celestial_fade",
+      "durationMs": 4500
+    }
+  ]
+}

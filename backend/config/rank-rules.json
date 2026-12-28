@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "start": 1,
+      "end": 4,
+      "base": 1,
+      "tier": 1,
+      "title": "Warrior III",
+      "icon": "e8659ed5040a378701beca13ebdc4fba.png"
+    },
+    {
+      "start": 5,
+      "end": 7,
+      "base": 4,
+      "tier": 1,
+      "title": "Warrior II",
+      "icon": "e8659ed5040a378701beca13ebdc4fba.png"
+    },
+    {
+      "start": 8,
+      "end": 10,
+      "base": 7,
+      "tier": 1,
+      "title": "Warrior I",
+      "icon": "e8659ed5040a378701beca13ebdc4fba.png"
+    },
+    {
+      "start": 11,
+      "end": 15,
+      "base": 11,
+      "tier": 2,
+      "title": "Elite III",
+      "icon": "a59c039465d5f17165243026c42b9d2c.png"
+    },
+    {
+      "start": 16,
+      "end": 20,
+      "base": 16,
+      "tier": 2,
+      "title": "Elite II",
+      "icon": "a59c039465d5f17165243026c42b9d2c.png"
+    },
+    {
+      "start": 21,
+      "end": 25,
+      "base": 21,
+      "tier": 2,
+      "title": "Elite I",
+      "icon": "a59c039465d5f17165243026c42b9d2c.png"
+    },
+    {
+      "start": 26,
+      "end": 30,
+      "base": 26,
+      "tier": 3,
+      "title": "Master IV",
+      "icon": "ca966487da98a5e2732f4c56a05f33d2.png"
+    },
+    {
+      "start": 31,
+      "end": 35,
+      "base": 31,
+      "tier": 3,
+      "title": "Master III",
+      "icon": "ca966487da98a5e2732f4c56a05f33d2.png"
+    },
+    {
+      "start": 36,
+      "end": 40,
+      "base": 36,
+      "tier": 3,
+      "title": "Master II",
+      "icon": "ca966487da98a5e2732f4c56a05f33d2.png"
+    },
+    {
+      "start": 41,
+      "end": 45,
+      "base": 41,
+      "tier": 3,
+      "title": "Master I",
+      "icon": "ca966487da98a5e2732f4c56a05f33d2.png"
+    },
+    {
+      "start": 46,
+      "end": 51,
+      "base": 46,
+      "tier": 4,
+      "title": "Grandmaster V",
+      "icon": "d5e6df23d867833a204b82e44836bd8a.png"
+    },
+    {
+      "start": 52,
+      "end": 57,
+      "base": 52,
+      "tier": 4,
+      "title": "Grandmaster IV",
+      "icon": "d5e6df23d867833a204b82e44836bd8a.png"
+    },
+    {
+      "start": 58,
+      "end": 63,
+      "base": 58,
+      "tier": 4,
+      "title": "Grandmaster III",
+      "icon": "d5e6df23d867833a204b82e44836bd8a.png"
+    },
+    {
+      "start": 64,
+      "end": 69,
+      "base": 64,
+      "tier": 4,
+      "title": "Grandmaster II",
+      "icon": "d5e6df23d867833a204b82e44836bd8a.png"
+    },
+    {
+      "start": 70,
+      "end": 75,
+      "base": 70,
+      "tier": 4,
+      "title": "Grandmaster I",
+      "icon": "d5e6df23d867833a204b82e44836bd8a.png"
+    },
+    {
+      "start": 76,
+      "end": 81,
+      "base": 76,
+      "tier": 5,
+      "title": "Epic V",
+      "icon": "c9aaf42eb6c6f759d13b1d4da35335b7.png"
+    },
+    {
+      "start": 82,
+      "end": 87,
+      "base": 82,
+      "tier": 5,
+      "title": "Epic IV",
+      "icon": "c9aaf42eb6c6f759d13b1d4da35335b7.png"
+    },
+    {
+      "start": 88,
+      "end": 93,
+      "base": 88,
+      "tier": 5,
+      "title": "Epic III",
+      "icon": "c9aaf42eb6c6f759d13b1d4da35335b7.png"
+    },
+    {
+      "start": 94,
+      "end": 99,
+      "base": 94,
+      "tier": 5,
+      "title": "Epic II",
+      "icon": "c9aaf42eb6c6f759d13b1d4da35335b7.png"
+    },
+    {
+      "start": 100,
+      "end": 105,
+      "base": 100,
+      "tier": 5,
+      "title": "Epic I",
+      "icon": "c9aaf42eb6c6f759d13b1d4da35335b7.png"
+    },
+    {
+      "start": 106,
+      "end": 111,
+      "base": 106,
+      "tier": 6,
+      "title": "Legend V",
+      "icon": "c1aa051fd25d3b88b7b2b9ac145b2b52.png"
+    },
+    {
+      "start": 112,
+      "end": 117,
+      "base": 112,
+      "tier": 6,
+      "title": "Legend IV",
+      "icon": "c1aa051fd25d3b88b7b2b9ac145b2b52.png"
+    },
+    {
+      "start": 118,
+      "end": 123,
+      "base": 118,
+      "tier": 6,
+      "title": "Legend III",
+      "icon": "c1aa051fd25d3b88b7b2b9ac145b2b52.png"
+    },
+    {
+      "start": 124,
+      "end": 129,
+      "base": 124,
+      "tier": 6,
+      "title": "Legend II",
+      "icon": "c1aa051fd25d3b88b7b2b9ac145b2b52.png"
+    },
+    {
+      "start": 130,
+      "end": 135,
+      "base": 130,
+      "tier": 6,
+      "title": "Legend I",
+      "icon": "c1aa051fd25d3b88b7b2b9ac145b2b52.png"
+    },
+    {
+      "start": 136,
+      "end": 160,
+      "base": 136,
+      "tier": 7,
+      "title": "Mythic",
+      "icon": "641379610654942449fa3d5cf633d38c.png"
+    },
+    {
+      "start": 161,
+      "end": 185,
+      "base": 136,
+      "tier": 7,
+      "title": "Mythical Honor",
+      "icon": "078ee96145da945b0cbbb8e2a48ca7c9.png"
+    },
+    {
+      "start": 186,
+      "end": 235,
+      "base": 136,
+      "tier": 7,
+      "title": "Mythical Glory",
+      "icon": "acc8347c7284e6d9caa09d3b3f8e0948.png"
+    },
+    {
+      "start": 236,
+      "end": 9999,
+      "base": 136,
+      "tier": 7,
+      "title": "Mythical Immortal",
+      "icon": "191257b84f57be74430d1964c4b01c8b.png"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RankCast • MLBB Stream Overlay</title>
+<link rel="stylesheet" href="/style.css"><script type="module" src="/ui.js"></script>
+</head><body>
+<header><nav>
+<div class="brand"><svg viewBox="0 0 40 40" width="36" fill="currentColor"><path d="M2 6h35l-6 9H15l6 9-6 10zM24 19h11L25 35l-5-8z"/></svg>Rank<span>Cast</span></div>
+<button id="guide"><i data-i="help"></i>Panduan OBS</button>
+</nav></header>
+<main>
+<div class="eyebrow"><b></b> MOBILE LEGENDS: BANG BANG</div>
+<h1>Rank Tracker<span>.</span></h1>
+<p>Hubungkan akun MLBB untuk menampilkan rank secara otomatis di stream.</p>
+<div class="grid">
+<section>
+<h2><i data-i="shield"></i>Verifikasi akun</h2>
+<form id="account">
+<p>Gunakan ID yang tertera di profil Mobile Legends kamu.</p>
+<div class="fields">
+<label>ID Pemain<input id="role" placeholder="123456789" inputmode="numeric" maxlength="15" pattern="[1-9][0-9]*" required></label>
+<label>ID Server<input id="zone" placeholder="1234" inputmode="numeric" maxlength="8" pattern="[1-9][0-9]*" required></label>
+</div>
+<div id="code" hidden>
+<label>Kode verifikasi<input id="vc" autocomplete="one-time-code" placeholder="4 digit dari kotak masuk MLBB" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"></label>
+<div class="row"><button type="button" id="edit">Ubah ID</button><button type="button" id="resend">Kirim ulang</button></div>
+</div>
+<button class="primary" id="submit"><span id="action">Kirim kode verifikasi</span><i data-i="arrow"></i></button>
+<div class="note"><i data-i="mail"></i>Kode dikirim ke kotak masuk dalam game. Masukkan kode hanya di panel ini.</div>
+</form>
+<div id="connected" hidden>
+<strong class="badge">● &nbsp; Terverifikasi</strong>
+<h3 id="current"></h3><p id="time"></p>
+<button id="refresh" class="primary">Perbarui rank</button><button id="logout">Putuskan akun</button>
+</div>
+<p id="error" role="alert"></p>
+</section>
+<section>
+<div class="row"><h2><i data-i="screen"></i>Pratinjau overlay</h2><strong id="status">CONTOH</strong></div>
+<div class="stage"><div id="widget"></div></div>
+<div class="options row"><div class="row">Warna aksen<div id="colors"></div></div>
+<label class="row">Nickname<input type="checkbox" id="showName" checked></label></div>
+<div class="source"><div class="row">URL Overlay <small>480 × 120 px</small></div>
+<div class="row link"><i data-i="link"></i><input id="url" aria-label="URL Overlay" readonly><button id="copy"><i data-i="copy"></i><span>Salin</span></button></div>
+</div>
+<p id="feedback" role="status"></p>
+</section>
+</div>
+<footer class="row"><span><b></b> <span id="server">Server lokal</span></span><span>Sinkronisasi otomatis setiap 60 detik</span></footer>
+</main>
+<dialog><div class="row"><h2>Panduan OBS</h2><button id="close">Tutup</button></div>
+<ol><li>Verifikasi akun dengan kode dari kotak masuk MLBB. Sembunyikan kotak masuk saat streaming.</li>
+<li>Klik <b>Salin</b>, lalu buka OBS di komputer ini.</li>
+<li>Di Sources, klik <b>+ → Browser</b>. Tempel URL dan atur ukuran 480 × 120 piksel.</li>
+<li>Biarkan server RankCast berjalan. Panel boleh ditutup. Overlay transparan akan kosong sampai akun terhubung.</li></ol></dialog>
+</body></html>

@@ -1,0 +1,17 @@
+{
+  "name": "@rankcast/frontend",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "react-router-dom": "^7",
+    "socket.io-client": "^4",
+    "lucide-react": "^0.540",
+    "gsap": "^3",
+    "framer-motion": "^12",
+    "howler": "^2",
+    "tailwindcss": "^4",
+    "@tailwindcss/vite": "^4"
+  }
+}
