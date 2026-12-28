@@ -163,6 +163,22 @@ test('pagination, partial data, rate limits', async () => {
       result: [{ bid_s: '9999999999999999999', ts: 1700000000, sid: 39 }],
     }).partial,
   ).toBe(true)
+  const twentyWithoutPageInfo = normalize({
+    result: Array.from({ length: 20 }, (_, i) => ({
+      bid_s: String(1000 + i),
+      ts: 1700000000 + i,
+      sid: 40,
+      res: 1,
+    })),
+  })
+  expect(twentyWithoutPageInfo.partial).toBe(false)
+  expect(twentyWithoutPageInfo.items).toHaveLength(20)
+  const numericCursor = normalize({
+    result: [{ bid_s: '1001', ts: 1700000000, sid: 40, res: 1 }],
+    pageInfo: { has_more: true, last_cursor: 1700000000 },
+  })
+  expect(numericCursor.next).toBe('1700000000')
+  expect(numericCursor.partial).toBe(false)
   expect(normalize({ result: [{}] }).items).toEqual([])
   expect(retryAt(new Problem('x', 429, 200000), 0).wait).toBe(200000)
   expect(retryAt(new Problem('x', 401), 0).status).toBe('AUTH_REQUIRED')

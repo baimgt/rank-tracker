@@ -102,8 +102,7 @@ export class Controller {
           baseline ? undefined : (s || backfill)?.start,
         )
         items = page.items
-        partial =
-          page.partial || !p.season || items.some((m) => m.season !== p.season)
+        partial = page.partial || !p.season
       } catch (err) {
         if (err instanceof Problem && err.status === 401) throw err
         retry = err instanceof Problem ? err.retry : 0
@@ -169,8 +168,15 @@ export class Controller {
           fresh = ingest(s, [prov])
         }
       }
-      if (s.partial && this.status !== 'PARTIAL')
-        log(d, 'Riwayat API belum lengkap. Hasil dicatat dari perubahan bintang.')
+      if (s.partial && this.status !== 'PARTIAL') {
+        const note = !p.season && this.api.lastNote ? ' (' + this.api.lastNote + ')' : ''
+        log(
+          d,
+          'Riwayat API belum lengkap' +
+            note +
+            '. Hasil dicatat dari perubahan bintang.',
+        )
+      }
     }
     if (backfill && backfill.baseline.season === p.season) {
       backfill.partial = partial

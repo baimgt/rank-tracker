@@ -128,12 +128,19 @@ export function normalize(data: unknown, fallbackSeason?: string | null): Page {
     })
     .parse(data)
   const list = raw.result ?? []
-  const cursor = raw.pageInfo?.last_cursor ?? raw.pageInfo?.next_cursor
-  const next =
-    cursor && typeof cursor === 'string' && cursor !== '0' ? cursor : undefined
-  let partial =
-    (!!raw.pageInfo?.has_more && !next) ||
-    (list.length >= 20 && !next && raw.pageInfo?.has_more !== false)
+  const rawCursor =
+    raw.pageInfo?.last_cursor ??
+    raw.pageInfo?.next_cursor ??
+    raw.pageInfo?.lastCursor ??
+    raw.pageInfo?.nextCursor
+  const cursor =
+    typeof rawCursor === 'string'
+      ? rawCursor.trim()
+      : typeof rawCursor === 'number' && Number.isFinite(rawCursor)
+        ? String(rawCursor)
+        : ''
+  const next = cursor && cursor !== '0' ? cursor : undefined
+  let partial = raw.pageInfo?.has_more === true && !next
   const items = list.flatMap((x) => {
     const parsed = row.safeParse(x)
     if (!parsed.success) {
@@ -195,14 +202,26 @@ function statsHeaders(jwt: string) {
     : { ...common, authorization: jwt, 'x-token': jwt }
 }
 function parseSids(data: unknown) {
-  const parsed = z
+  const numArray = z.array(z.coerce.number().int().positive()).min(1).max(500)
+  const direct = z
+    .object({ sids: numArray })
+    .safeParse(data)
+  if (direct.success) return String(Math.max(...direct.data.sids))
+  const listObj = z
     .object({
-      sids: z.array(z.coerce.number().int().positive()).min(1).max(500),
+      list: z
+        .array(z.object({ sid: z.coerce.number().int().positive() }))
+        .min(1)
+        .max(500),
     })
     .safeParse(data)
-  return parsed.success ? String(Math.max(...parsed.data.sids)) : null
+  if (listObj.success)
+    return String(Math.max(...listObj.data.list.map((x) => x.sid)))
+  const rawArr = numArray.safeParse(data)
+  return rawArr.success ? String(Math.max(...rawArr.data)) : null
 }
 export class AuthorizedProvider implements Provider {
+  lastNote?: string
   private seasons = new WeakMap<
     Credentials,
     { sid: string | null; until: number }
@@ -214,9 +233,12 @@ export class AuthorizedProvider implements Provider {
       ? [base + '/season', base + '/stats']
       : [gateway + 'season/list', gateway + 'stats']
     let delay = 0
+    const notes: string[] = []
     for (const url of urls) {
+      const tag = url.split('/').slice(-2).join('/')
       try {
         const res = await client.get(url, { headers: statsHeaders(auth.jwt) })
+        if (res.status < 200 || res.status >= 300) notes.push(tag + ': HTTP ' + res.status)
         const response = checkResponse(
           res.status,
           res.data,
@@ -224,14 +246,19 @@ export class AuthorizedProvider implements Provider {
         )
         const sid = response.code === 0 ? parseSids(response.data) : null
         if (sid) {
+          this.lastNote = undefined
           this.seasons.set(auth, { sid, until: Date.now() + 300000 })
           return sid
         }
+        notes.push(tag + ': code ' + response.code)
       } catch (e) {
         if (e instanceof Problem && e.status === 401) throw e
         if (e instanceof Problem && e.retry) delay = Math.max(delay, e.retry)
+        if (!notes.some((n) => n.startsWith(tag + ':')))
+          notes.push(tag + ': ' + (e instanceof Problem ? 'HTTP ' + e.status : 'error'))
       }
     }
+    this.lastNote = notes.join(', ') || 'season kosong'
     this.seasons.set(auth, {
       sid: null,
       until: Date.now() + Math.max(delay, 60000),
