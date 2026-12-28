@@ -257,7 +257,7 @@ export class Controller {
             this.attempts++
             const credentials = await this.api.login(ids, vc)
 
-            await this.sync(d, credentials)
+            steps = await this.sync(d, credentials)
             this.auth = credentials
             this.pending = ''
             d.owner = hash
@@ -345,7 +345,7 @@ export class Controller {
               'Tunggu hingga batas API berakhir.',
               429,
             )
-            await this.sync(d, this.auth!, !resume)
+            steps = await this.sync(d, this.auth!, !resume)
           }
           log(d, resume ? 'Sesi dilanjutkan.' : 'Baseline sesi tersimpan.')
           break
