@@ -142,9 +142,25 @@ test('pagination, partial data, rate limits', async () => {
   expect((await history(api, user, start)).items).toHaveLength(2)
   api.page = async () => ({ items: [], partial: false, next: 'a' })
   expect((await history(api, user, start)).partial).toBe(true)
+  const normalizedReal = normalize({
+    result: [{ bid_s: '9999999999999999999', ts: 1700000000, sid: 39, res: 0 }],
+  })
+  expect(normalizedReal.partial).toBe(false)
+  expect(normalizedReal.items[0]).toMatchObject({
+    mode: 'RANKED',
+    result: 'LOSS',
+    final: true,
+  })
   expect(
     normalize({
-      result: [{ bid_s: '9999999999999999999', ts: 123, sid: 3, res: 0 }],
+      result: [
+        { bid_s: '9999999999999999999', ts: 1700000000, sid: 39, res: 0, final: false },
+      ],
+    }).partial,
+  ).toBe(true)
+  expect(
+    normalize({
+      result: [{ bid_s: '9999999999999999999', ts: 1700000000, sid: 39 }],
     }).partial,
   ).toBe(true)
   expect(normalize({ result: [{}] }).items).toEqual([])
@@ -194,4 +210,87 @@ test('controller isolates authentication, stale state, demo, corrections and pri
   const before = live.panel().player!
   observe(store.value, { ...before, season: 'other' })
   expect(active(store.value)).toBeUndefined()
+})
+test('LIVE star-delta fallback counts WIN + triggers animation and reconciles when API match arrives later', async () => {
+  const dir = await tmp(),
+    store = new Store(dir, 'LIVE')
+  await store.load()
+  let level = 214
+  let items: Match[] = []
+  const cues: { titles: string[] }[] = []
+  const api: Provider = {
+    send: async () => {},
+    login: async (ids) => ({ ids, jwt: 'jwt' }),
+    disconnect: async () => {},
+    profile: async () => ({
+      name: 'Streamer',
+      level,
+      season: '40',
+      at: new Date().toISOString(),
+    }),
+    page: async () => ({ items, partial: items.length === 0 }),
+  }
+  const live = new Controller(store, api, (_snap, cue) => {
+    if (cue) cues.push({ titles: cue.steps.map((s) => s.title) })
+  })
+  const ids = { role: '123', zone: '45' }
+  await live.run('provider/connect', ids)
+  await live.run('provider/connect', { ...ids, vc: '0123' })
+  await live.run('session/start', {})
+
+  // 1. Stars increase (+1) while matches/recent still returns empty (lag / WAF)
+  level = 215
+  live.nextSync = 0
+  await live.run('sync', {})
+  expect(live.view().stats).toMatchObject({ wins: 1, losses: 0, streak: 1, wr: 100 })
+  expect(cues).toHaveLength(1)
+  expect(cues[0].titles).toEqual(['FIRST VICTORY', 'STAR UP'])
+
+  // 2. Next sync: real Moonton match arrives -> reconciles without double-counting or duplicate animation
+  items = [
+    match.parse({
+      id: '777888999',
+      at: new Date(Date.now() + 2000).toISOString(),
+      season: '40',
+      mode: 'RANKED',
+      final: true,
+      result: 'WIN',
+      after: null,
+      hero: 'Ling',
+      kda: '9/1/6',
+    }),
+  ]
+  live.nextSync = 0
+  await live.run('sync', {})
+  expect(live.view().stats).toMatchObject({ wins: 1, losses: 0, streak: 1, wr: 100 })
+  expect(live.panel().sessions[0].matches).toHaveLength(1)
+  expect(live.panel().sessions[0].matches[0]).toMatchObject({
+    id: '777888999',
+    hero: 'Ling',
+    kda: '9/1/6',
+    after: 215,
+  })
+  expect(cues).toHaveLength(1)
+
+  // 3. Second win arrives directly in matches/recent -> DOUBLE WIN animation + streak 2
+  level = 216
+  items = [
+    match.parse({
+      id: '777889000',
+      at: new Date(Date.now() + 4000).toISOString(),
+      season: '40',
+      mode: 'RANKED',
+      final: true,
+      result: 'WIN',
+      after: null,
+      hero: 'Fanny',
+      kda: '12/0/4',
+    }),
+    ...items,
+  ]
+  live.nextSync = 0
+  await live.run('sync', {})
+  expect(live.view().stats).toMatchObject({ wins: 2, losses: 0, streak: 2, wr: 100 })
+  expect(cues).toHaveLength(2)
+  expect(cues[1].titles).toEqual(['DOUBLE WIN', 'STAR UP'])
 })

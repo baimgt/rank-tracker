@@ -60,6 +60,10 @@ const direct = {
 const common = {
   Origin: 'https://www.mobilelegends.com',
   Referer: 'https://www.mobilelegends.com/',
+  'User-Agent':
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  Accept: 'application/json, text/plain, */*',
+  DNT: '1',
 }
 async function auth(
   action: keyof typeof routes,
@@ -99,33 +103,38 @@ async function auth(
   return result.data
 }
 const row = z.object({
-  bid_s: z.string().regex(/^\d+$/).optional(),
+  bid_s: z
+    .union([z.string().regex(/^\d+$/), z.number().int().positive()])
+    .transform(String)
+    .optional()
+    .catch(undefined),
   bid: z.int().positive().optional().catch(undefined),
-  ts: z.int().positive().max(9999999999),
-  sid: z.union([z.int(), z.string()]),
+  ts: z.coerce.number().int().positive().max(9999999999999),
+  sid: z.union([z.int(), z.string()]).nullish(),
   mode: z.string().optional().catch(undefined),
-  res: z.number().optional(),
+  res: z.coerce.number().optional().catch(undefined),
   final: z.boolean().optional(),
   remake: z.boolean().optional(),
-  k: z.int().optional(),
-  d: z.int().optional(),
-  a: z.int().optional(),
-  hid_e: z.object({ n: z.string() }).nullish(),
+  k: z.int().nullish().catch(undefined),
+  d: z.int().nullish().catch(undefined),
+  a: z.int().nullish().catch(undefined),
+  hid_e: z.object({ n: z.string().nullish() }).nullish().catch(undefined),
 })
-export function normalize(data: unknown): Page {
+export function normalize(data: unknown, fallbackSeason?: string | null): Page {
   const raw = z
     .object({
-      result: z.array(z.unknown()),
+      result: z.array(z.unknown()).nullish(),
       pageInfo: z.record(z.string(), z.unknown()).nullish(),
     })
     .parse(data)
+  const list = raw.result ?? []
   const cursor = raw.pageInfo?.last_cursor ?? raw.pageInfo?.next_cursor
   const next =
     cursor && typeof cursor === 'string' && cursor !== '0' ? cursor : undefined
   let partial =
     (!!raw.pageInfo?.has_more && !next) ||
-    (raw.result.length >= 20 && !next && raw.pageInfo?.has_more !== false)
-  const items = raw.result.flatMap((x) => {
+    (list.length >= 20 && !next && raw.pageInfo?.has_more !== false)
+  const items = list.flatMap((x) => {
     const parsed = row.safeParse(x)
     if (!parsed.success) {
       partial = true
@@ -137,8 +146,9 @@ export function normalize(data: unknown): Page {
       partial = true
       return []
     }
-    // Accept only explicit mode and finality. The upstream documentation does not define numeric game modes.
-    const mode = r.mode?.toUpperCase() || 'UNKNOWN'
+    // Moonton's battlereport/matches/recent returns completed Ranked matches without `mode` or `final` fields.
+    // Respect explicit `mode` / `final` when provided; otherwise treat completed rows with `res` 0|1 as final Ranked.
+    const mode = r.mode ? r.mode.toUpperCase() : 'RANKED'
     const result = r.remake
       ? 'REMAKE'
       : r.res === 1
@@ -146,22 +156,31 @@ export function normalize(data: unknown): Page {
         : r.res === 0
           ? 'LOSS'
           : 'UNKNOWN'
+    const isFinal =
+      r.final !== undefined ? r.final === true : result !== 'UNKNOWN'
     if (
       !['CLASSIC', 'BRAWL', 'RANKED', 'OTHER'].includes(mode) ||
-      (mode === 'RANKED' && (r.final !== true || result === 'UNKNOWN'))
+      (mode === 'RANKED' && (!isFinal || result === 'UNKNOWN'))
     )
       partial = true
+    const ms = r.ts > 9999999999 ? r.ts : r.ts * 1000
+    const sid =
+      r.sid != null
+        ? String(r.sid)
+        : fallbackSeason != null
+          ? String(fallbackSeason)
+          : null
     return [
       match.parse({
         id,
-        at: new Date(r.ts * 1000).toISOString(),
-        season: String(r.sid),
+        at: new Date(ms).toISOString(),
+        season: sid,
         mode,
         result,
-        final: r.final === true,
+        final: isFinal,
         after: null,
-        hero: r.hid_e?.n,
-        kda: [r.k, r.d, r.a].every(Number.isInteger)
+        hero: r.hid_e?.n || undefined,
+        kda: [r.k, r.d, r.a].every((v) => typeof v === 'number' && Number.isInteger(v))
           ? [r.k, r.d, r.a].join('/')
           : undefined,
       }),
@@ -175,6 +194,14 @@ function statsHeaders(jwt: string) {
     ? { authorization: 'Bearer ' + jwt }
     : { ...common, authorization: jwt, 'x-token': jwt }
 }
+function parseSids(data: unknown) {
+  const parsed = z
+    .object({
+      sids: z.array(z.coerce.number().int().positive()).min(1).max(500),
+    })
+    .safeParse(data)
+  return parsed.success ? String(Math.max(...parsed.data.sids)) : null
+}
 export class AuthorizedProvider implements Provider {
   private seasons = new WeakMap<
     Credentials,
@@ -183,35 +210,33 @@ export class AuthorizedProvider implements Provider {
   async resolveSeason(auth: Credentials) {
     const cached = this.seasons.get(auth)
     if (cached && cached.until > Date.now()) return cached.sid
-    try {
-      const res = await client.get(
-        base ? base + '/season' : gateway + 'season/list',
-        { headers: statsHeaders(auth.jwt) },
-      )
-      const response = checkResponse(
-        res.status,
-        res.data,
-        res.headers['retry-after'],
-      )
-      const parsed = z
-        .object({
-          sids: z.array(z.coerce.number().int().positive()).min(1).max(500),
-        })
-        .safeParse(response.data)
-      if (!parsed.success || response.code !== 0)
-        throw new Problem('Season tidak tersedia.', 502)
-      const sid = String(Math.max(...parsed.data.sids))
-      this.seasons.set(auth, { sid, until: Date.now() + 300000 })
-      return sid
-    } catch (e) {
-      if (e instanceof Problem && e.status === 401) throw e
-      const delay = e instanceof Problem ? e.retry : 0
-      this.seasons.set(auth, {
-        sid: null,
-        until: Date.now() + Math.max(delay, 60000),
-      })
-      return null
+    const urls = base
+      ? [base + '/season', base + '/stats']
+      : [gateway + 'season/list', gateway + 'stats']
+    let delay = 0
+    for (const url of urls) {
+      try {
+        const res = await client.get(url, { headers: statsHeaders(auth.jwt) })
+        const response = checkResponse(
+          res.status,
+          res.data,
+          res.headers['retry-after'],
+        )
+        const sid = response.code === 0 ? parseSids(response.data) : null
+        if (sid) {
+          this.seasons.set(auth, { sid, until: Date.now() + 300000 })
+          return sid
+        }
+      } catch (e) {
+        if (e instanceof Problem && e.status === 401) throw e
+        if (e instanceof Problem && e.retry) delay = Math.max(delay, e.retry)
+      }
     }
+    this.seasons.set(auth, {
+      sid: null,
+      until: Date.now() + Math.max(delay, 60000),
+    })
+    return null
   }
   async send(ids: Account) {
     await auth('send', ids)
@@ -276,6 +301,6 @@ export class AuthorizedProvider implements Provider {
       res.headers['retry-after'],
     )
     ensure(result.code === 0, 'Riwayat belum tersedia.', 502)
-    return normalize(result.data)
+    return normalize(result.data, sid)
   }
 }

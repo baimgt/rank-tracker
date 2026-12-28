@@ -9,7 +9,7 @@ import type {
   Match,
 } from '../../../shared/src/types'
 import { settings, simulation, match } from '../../../shared/src/schemas'
-import { rank } from '../../../shared/src/rank'
+import { rank, delta } from '../../../shared/src/rank'
 import { special } from '../../../shared/src/effects'
 import { ensure, Problem } from '../config'
 import type { Provider, Credentials } from '../providers/provider.interface'
@@ -107,15 +107,21 @@ export class Controller {
       } catch (err) {
         if (err instanceof Problem && err.status === 401) throw err
         retry = err instanceof Problem ? err.retry : 0
-        log(d, 'Riwayat belum tersedia. Hasil Ranked belum lengkap.')
+        const detail =
+          err instanceof Problem ? ' (' + err.status + ')' : ''
+        log(d, 'Riwayat belum tersedia' + detail + '. Menggunakan deteksi bintang.')
       }
     }
     if (!p.season && before?.season) {
       p.season = before.season
       partial = true
     }
-    if (s && s.baseline.season === null && p.season && s.matches.length === 0)
-      s.baseline = { ...s.baseline, season: p.season }
+    if (s && s.baseline.season === null && p.season) {
+      if (s.matches.every((m) => m.id.startsWith('star:'))) {
+        s.baseline = { ...s.baseline, season: p.season }
+        for (const m of s.matches) if (m.season === null) m.season = p.season
+      }
+    }
     const seasonChanged =
       !!before?.season && !!p.season && p.season !== before.season
     const hit = observe(d, p)
@@ -124,8 +130,47 @@ export class Controller {
       s.partial = partial
       fresh = ingest(s, items)
       s.checkpoint = items[0]?.id ?? s.checkpoint
+      if (fresh.length === 1 && fresh[0].after === null && p.level !== null) {
+        const stored = s.matches.find((m) => m.id === fresh[0].id)
+        if (stored) stored.after = p.level
+        fresh[0].after = p.level
+      }
+      if (
+        !baseline &&
+        fresh.length === 0 &&
+        before?.level != null &&
+        p.level != null &&
+        p.level !== before.level
+      ) {
+        const pTime = Date.parse(p.at)
+        const alreadyTracked = s.matches.some(
+          (m) =>
+            !m.id.startsWith('star:') &&
+            m.after === p.level &&
+            Math.abs(Date.parse(m.at) - pTime) <= 300000,
+        )
+        if (!alreadyTracked) {
+          const won = p.level > before.level
+          const starDiff = delta(before.level, p.level)
+          const at = new Date(
+            Math.max(pTime, Date.parse(s.start) + 1),
+          ).toISOString()
+          const prov = match.parse({
+            id: 'star:' + at + ':' + before.level + ':' + p.level,
+            at,
+            season: s.baseline.season,
+            mode: 'RANKED',
+            final: true,
+            result: won ? 'WIN' : 'LOSS',
+            after: p.level,
+            bonus: won && starDiff !== null && starDiff > 1 ? true : undefined,
+            audit: [],
+          })
+          fresh = ingest(s, [prov])
+        }
+      }
       if (s.partial && this.status !== 'PARTIAL')
-        log(d, 'Riwayat tidak lengkap atau mode Ranked belum terkonfirmasi.')
+        log(d, 'Riwayat API belum lengkap. Hasil dicatat dari perubahan bintang.')
     }
     if (backfill && backfill.baseline.season === p.season) {
       backfill.partial = partial

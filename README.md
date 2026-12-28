@@ -21,19 +21,26 @@ Aplikasi dengan dashboard React, server Express, Socket.IO, dan penyimpanan Mong
 5. Sesuaikan tampilan lewat **Designer**. **Putar** hanya menguji efek pada panel. **Simpan ke OBS** menerapkan desain pada mode yang sedang dipilih. Salin URL dan atur ukuran di OBS Browser Source.
 6. **Stop sesi** menyimpan ringkasan. **Lanjutkan** membuka kembali sesi dan meneruskan riwayat & win streak (WS) yang sama. **Mulai sesi** membuat batas waktu baru. Histori, koreksi beralasan dan ekspor tersedia di **Riwayat**.
 
-## Deploy Gratis ke Hugging Face Spaces (Docker) + MongoDB Atlas
+## Deploy Gratis ke Render.com (Free Web Service) + MongoDB Atlas
 
-1. Buat cluster gratis **M0** di [MongoDB Atlas](https://www.mongodb.com/atlas), buat user database, dan izinkan Network Access `0.0.0.0/0` (karena IP Hugging Face Spaces dinamis). Salin connection string `mongodb+srv://...`.
-2. Buat Space baru di [Hugging Face Spaces](https://huggingface.co/new-space) dengan SDK **Docker** (template **Blank**), lalu push repository ini ke Space tersebut.
-3. Buka **Settings → Variables and secrets** pada Space Anda, lalu tambahkan **Secrets**:
-   - `MONGODB_URI`: connection string MongoDB Atlas Anda (agar riwayat, desain OBS, dan WS tersimpan permanen meski Space restart/sleep).
-   - `MONGODB_DB`: `rankcast` *(opsional, default otomatis dari URI atau `rankcast`)*.
-   - `DASHBOARD_PASSWORD`: password pilihan Anda untuk mengunci halaman Dashboard publik.
-   - `OVERLAY_KEY`: *(opsional)* kunci rahasia agar URL OBS menjadi `/overlay?key=...` (URL di tombol **Salin URL** pada Dashboard akan otomatis menyertakan `?key=...`).
-4. Hugging Face otomatis mengisi `SPACE_HOST` dan menjalankan kontainer pada port `7860`. Setelah build selesai:
-   - Dashboard: `https://<username>-<nama-space>.hf.space/dashboard` (atau langsung dari tab App di halaman Space).
-   - Overlay OBS (LIVE): `https://<username>-<nama-space>.hf.space/overlay`
-   - Overlay OBS (DEMO): `https://<username>-<nama-space>.hf.space/overlay/demo`
+1. Buat cluster gratis **M0** di [MongoDB Atlas](https://www.mongodb.com/atlas), buat user database, dan izinkan **Network Access** `0.0.0.0/0`. Salin connection string `mongodb+srv://...`.
+2. Push repository ini ke GitHub.
+3. Daftar gratis (tanpa kartu kredit) di [Render.com](https://render.com) → **New + → Blueprint** (otomatis membaca `render.yaml`) atau **New + → Web Service** (pilih **Free**, Runtime **Node**):
+   - **Build Command**: `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --include=dev --no-audit --no-fund && npm run build`
+   - **Start Command**: `npm start`
+   - **Health Check Path**: `/api/health`
+4. Tambahkan **Environment Variables**:
+   - `NODE_VERSION` = `22.14.0`
+   - `MONGODB_URI` = connection string MongoDB Atlas Anda (menyimpan riwayat, desain OBS, dan WS secara permanen)
+   - `MONGODB_DB` = `rankcast` *(opsional)*
+   - `DASHBOARD_PASSWORD` = password untuk mengunci halaman Dashboard publik
+   - `OVERLAY_KEY` = *(opsional)* kunci rahasia agar URL OBS menjadi `/overlay?key=...`
+5. Render otomatis mengisi `PORT` dan `RENDER_EXTERNAL_URL`. Setelah status **Live**:
+   - Dashboard: `https://<nama-app>.onrender.com/dashboard`
+   - Overlay OBS (LIVE): `https://<nama-app>.onrender.com/overlay` *(atau dengan `?key=...`)*
+   - Overlay OBS (DEMO): `https://<nama-app>.onrender.com/overlay/demo`
+
+*(Catatan: Render Free otomatis sleep jika tidak ada trafik selama 15 menit dan bangun lagi ~40–50 detik saat dibuka; selama streaming/OBS terhubung tetap aktif, dan semua history serta WS tetap aman di MongoDB Atlas. `Dockerfile` juga tersedia jika ingin deploy di VPS atau platform Docker lainnya.)*
 
 ## Batas LIVE
 

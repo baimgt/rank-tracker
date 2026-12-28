@@ -32,8 +32,10 @@ export const port = z.coerce
   .max(65535)
   .parse(process.env.PORT || 3001)
 export const spaceHost = process.env.SPACE_HOST?.trim() || null
+export const renderUrl = process.env.RENDER_EXTERNAL_URL?.trim() || null
 export const host =
-  process.env.HOST?.trim() || (spaceHost ? '0.0.0.0' : '127.0.0.1')
+  process.env.HOST?.trim() ||
+  (spaceHost || renderUrl || process.env.RENDER ? '0.0.0.0' : '127.0.0.1')
 function parseOrigin(raw: string) {
   const normalized = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw
   const url = new URL(normalized)
@@ -49,6 +51,7 @@ export const publicOrigins = Array.from(
         .map((s) => s.trim())
         .filter(Boolean),
       ...(spaceHost ? [spaceHost] : []),
+      ...(renderUrl ? [renderUrl] : []),
     ]
       .map(parseOrigin)
       .map((u) => [u.origin, u] as const),

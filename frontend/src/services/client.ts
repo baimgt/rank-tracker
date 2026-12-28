@@ -114,7 +114,7 @@ export function useStream(
     })
     async function change(s: Snapshot) {
       if (!live || s.revision < version.current) return
-      skip.current = version.current < 0 || s.revision !== version.current + 1
+      skip.current = version.current < 0
       version.current = s.revision
       if (!panel) set(s)
       else

@@ -40,8 +40,10 @@ it('direct OTP, login, profile, season, cursor and private logout', async () => 
             sid: 36,
             ts: 1600000000,
             res: 1,
-            mode: 'RANKED',
-            final: true,
+            k: 8,
+            d: 2,
+            a: 7,
+            hid_e: { n: 'Ling' },
           },
         ],
       },
@@ -54,7 +56,15 @@ it('direct OTP, login, profile, season, cursor and private logout', async () => 
   const account = await api.login(user, '0123')
   const p = await api.profile(account)
   expect(p.season).toBe('36')
-  expect((await api.page(account)).items[0].result).toBe('WIN')
+  const page = await api.page(account)
+  expect(page.partial).toBe(false)
+  expect(page.items[0]).toMatchObject({
+    mode: 'RANKED',
+    result: 'WIN',
+    final: true,
+    hero: 'Ling',
+    kda: '8/2/7',
+  })
   await api.disconnect(account)
   expect(calls).toEqual([
     'sendVc',
@@ -64,4 +74,25 @@ it('direct OTP, login, profile, season, cursor and private logout', async () => 
     'recent',
     'logout',
   ])
+})
+
+it('falls back to battlereport/stats when season/list fails', async () => {
+  spy.mockImplementation(async (input: unknown) => {
+    const q = input as { url: string }
+    const path = String(q.url).split('/').at(-1)!
+    if (path === 'list') return { status: 500, data: {}, headers: {} }
+    if (path === 'stats')
+      return { status: 200, data: { code: 0, data: { sids: [39, 40] } }, headers: {} }
+    if (path === 'getBaseInfo')
+      return {
+        status: 200,
+        data: { code: 0, data: { roleId: 12345, zoneId: 120, name: 'Test', rank_level: 172 } },
+        headers: {},
+      }
+    return { status: 200, data: { code: 0, data: { jwt: 'sample' } }, headers: {} }
+  })
+  const api = new AuthorizedProvider()
+  const account = await api.login(user, '0123')
+  const p = await api.profile(account)
+  expect(p.season).toBe('40')
 })

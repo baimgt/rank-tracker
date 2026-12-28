@@ -1,5 +1,7 @@
 import type { Match, Session } from '../../../shared/src/types'
 import { eligible } from './statistics.service'
+const STAR_PREFIX = 'star:'
+const RECONCILE_WINDOW_MS = 15 * 60 * 1000
 export function ingest(s: Session, items: Match[]) {
   const byId = new Map(s.matches.map((m) => [m.id, m]))
   const fresh: Match[] = []
@@ -14,6 +16,25 @@ export function ingest(s: Session, items: Match[]) {
       )
         byId.delete(m.id)
       continue
+    }
+    if (!old && !m.id.startsWith(STAR_PREFIX)) {
+      const mTime = Date.parse(m.at)
+      const prov = [...byId.values()].find(
+        (x) =>
+          x.id.startsWith(STAR_PREFIX) &&
+          x.result === m.result &&
+          Math.abs(Date.parse(x.at) - mTime) <= RECONCILE_WINDOW_MS,
+      )
+      if (prov) {
+        byId.delete(prov.id)
+        byId.set(m.id, {
+          ...m,
+          after: m.after ?? prov.after,
+          bonus: m.bonus ?? prov.bonus,
+          audit: prov.audit,
+        })
+        continue
+      }
     }
     if (!old) fresh.push(m)
     byId.set(m.id, { ...m, audit: old?.audit ?? [] })
