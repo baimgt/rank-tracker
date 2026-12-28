@@ -4,6 +4,7 @@ export type Credentials = { ids: Account; jwt: string }
 export type Page = { items: Match[]; next?: string; partial: boolean }
 export interface Provider {
   lastNote?: string
+  retired?: boolean
   send(ids: Account): Promise<void>
   login(ids: Account, vc: string): Promise<Credentials>
   profile(auth: Credentials): Promise<Profile>

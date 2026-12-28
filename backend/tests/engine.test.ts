@@ -310,3 +310,41 @@ test('LIVE star-delta fallback counts WIN + triggers animation and reconciles wh
   expect(cues).toHaveLength(2)
   expect(cues[1].titles).toEqual(['DOUBLE WIN', 'STAR UP'])
 })
+test('LIVE retired battlereport (10407) runs cleanly as CONNECTED with star-based WIN/LOSE and animations', async () => {
+  const dir = await tmp(),
+    store = new Store(dir, 'LIVE')
+  await store.load()
+  let level = 190
+  const cues: string[][] = []
+  const api: Provider = {
+    retired: true,
+    send: async () => {},
+    login: async (ids) => ({ ids, jwt: 'jwt' }),
+    disconnect: async () => {},
+    profile: async () => ({
+      name: 'Streamer',
+      level,
+      season: null,
+      at: new Date().toISOString(),
+    }),
+    page: async () => ({ items: [], partial: false }),
+  }
+  const live = new Controller(store, api, (_snap, cue) => {
+    if (cue) cues.push(cue.steps.map((s) => s.title))
+  })
+  const ids = { role: '123', zone: '45' }
+  await live.run('provider/connect', ids)
+  await live.run('provider/connect', { ...ids, vc: '0123' })
+  await live.run('session/start', {})
+  expect(live.view().status).toBe('CONNECTED')
+  expect(live.view().partial).toBe(false)
+  expect(live.view().stats).toMatchObject({ wins: 0, losses: 0, streak: 0 })
+
+  level = 191
+  live.nextSync = 0
+  await live.run('sync', {})
+  expect(live.view().status).toBe('CONNECTED')
+  expect(live.view().partial).toBe(false)
+  expect(live.view().stats).toMatchObject({ wins: 1, losses: 0, streak: 1, wr: 100 })
+  expect(cues).toEqual([['FIRST VICTORY', 'STAR UP']])
+})

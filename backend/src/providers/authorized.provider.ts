@@ -222,11 +222,13 @@ function parseSids(data: unknown) {
 }
 export class AuthorizedProvider implements Provider {
   lastNote?: string
+  retired = false
   private seasons = new WeakMap<
     Credentials,
     { sid: string | null; until: number }
   >()
   async resolveSeason(auth: Credentials) {
+    if (this.retired) return null
     const cached = this.seasons.get(auth)
     if (cached && cached.until > Date.now()) return cached.sid
     const urls = base
@@ -244,6 +246,12 @@ export class AuthorizedProvider implements Provider {
           res.data,
           res.headers['retry-after'],
         )
+        if (response.code === 10407) {
+          this.retired = true
+          this.lastNote = 'Moonton battlereport nonaktif (10407)'
+          this.seasons.set(auth, { sid: null, until: Date.now() + 86400000 })
+          return null
+        }
         const sid = response.code === 0 ? parseSids(response.data) : null
         if (sid) {
           this.lastNote = undefined
@@ -312,6 +320,7 @@ export class AuthorizedProvider implements Provider {
     })
   }
   async page(credentials: Credentials, cursor?: string) {
+    if (this.retired) return { items: [], partial: false }
     const sid = this.seasons.get(credentials)?.sid
     if (!sid) return { items: [], partial: true }
     const url = base
@@ -327,6 +336,11 @@ export class AuthorizedProvider implements Provider {
       res.data,
       res.headers['retry-after'],
     )
+    if (result.code === 10407) {
+      this.retired = true
+      this.lastNote = 'Moonton battlereport nonaktif (10407)'
+      return { items: [], partial: false }
+    }
     ensure(result.code === 0, 'Riwayat belum tersedia.', 502)
     return normalize(result.data, sid)
   }

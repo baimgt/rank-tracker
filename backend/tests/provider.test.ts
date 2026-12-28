@@ -96,3 +96,30 @@ it('falls back to battlereport/stats when season/list fails', async () => {
   const p = await api.profile(account)
   expect(p.season).toBe('40')
 })
+
+it('marks battlereport retired on Moonton code 10407 without PARTIAL spam', async () => {
+  const hit: string[] = []
+  spy.mockImplementation(async (input: unknown) => {
+    const q = input as { url: string }
+    const path = String(q.url).split('/').at(-1)!
+    hit.push(path)
+    if (path === 'list')
+      return { status: 200, data: { code: 10407, data: null }, headers: {} }
+    if (path === 'getBaseInfo')
+      return {
+        status: 200,
+        data: { code: 0, data: { roleId: 12345, zoneId: 120, name: 'Test', rank_level: 172 } },
+        headers: {},
+      }
+    return { status: 200, data: { code: 0, data: { jwt: 'sample' } }, headers: {} }
+  })
+  const api = new AuthorizedProvider()
+  const account = await api.login(user, '0123')
+  const p = await api.profile(account)
+  expect(p.season).toBeNull()
+  expect(api.retired).toBe(true)
+  const page = await api.page(account)
+  expect(page).toEqual({ items: [], partial: false })
+  // Did not waste extra calls on stats or recent after 10407
+  expect(hit).toEqual(['login', 'getBaseInfo', 'list'])
+})

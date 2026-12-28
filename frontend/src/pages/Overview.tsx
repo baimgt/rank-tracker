@@ -144,8 +144,8 @@ function Account({ p, act, busy }: Props) {
             </div>
           </div>
           <p>
-            Season {p.player?.season ?? '—'} · Sinkron terakhir{' '}
-            {date(p.player?.at)}
+            {p.player?.season ? 'Season ' + p.player.season + ' · ' : ''}
+            Sinkron terakhir {date(p.player?.at)}
           </p>
           <div className="row wrap">
             <button

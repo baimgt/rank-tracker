@@ -94,7 +94,14 @@ export class Controller {
     let items: Match[] = [],
       partial = true
     let retry = 0
-    if (s || baseline || backfill) {
+    if (this.api.retired) {
+      partial = false
+      if (!d.logs.some((l) => l.message.includes('(10407)')))
+        log(
+          d,
+          'API riwayat Moonton nonaktif (10407). Pelacakan WIN/LOSE, WS & animasi aktif lewat perubahan bintang.',
+        )
+    } else if (s || baseline || backfill) {
       try {
         const page = await history(
           this.api,
@@ -102,7 +109,7 @@ export class Controller {
           baseline ? undefined : (s || backfill)?.start,
         )
         items = page.items
-        partial = page.partial || !p.season
+        partial = this.api.retired ? false : page.partial || !p.season
       } catch (err) {
         if (err instanceof Problem && err.status === 401) throw err
         retry = err instanceof Problem ? err.retry : 0
@@ -111,7 +118,7 @@ export class Controller {
         log(d, 'Riwayat belum tersedia' + detail + '. Menggunakan deteksi bintang.')
       }
     }
-    if (!p.season && before?.season) {
+    if (!p.season && before?.season && !this.api.retired) {
       p.season = before.season
       partial = true
     }
