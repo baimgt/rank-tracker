@@ -54,17 +54,13 @@ test('DASHBOARD_PASSWORD and OVERLAY_KEY protect dashboard and overlay routes', 
   )
   const r = supertest(app)
 
-  const health = await r.get('/health').expect(200)
-  expect(health.body).toEqual({
-    ok: true,
-    storage: 'mongodb',
-    locked: true,
-    overlayProtected: true,
-  })
+  // Unauthenticated /health hides internals
+  const pubHealth = await r.get('/health').expect(200)
+  expect(pubHealth.body).toEqual({ ok: true })
 
   // Unauthenticated checks
   const st0 = await r.get('/auth/status').expect(200)
-  expect(st0.body).toEqual({ required: true, authenticated: false })
+  expect(st0.body).toMatchObject({ required: true, authenticated: false })
   expect(st0.body.overlayKey).toBeUndefined()
 
   const denied = await r
@@ -99,10 +95,22 @@ test('DASHBOARD_PASSWORD and OVERLAY_KEY protect dashboard and overlay routes', 
     .get('/auth/status')
     .set('x-rankcast-auth', token)
     .expect(200)
-  expect(st1.body).toEqual({
+  expect(st1.body).toMatchObject({
     required: true,
     authenticated: true,
     overlayKey: 'obs-secret-key',
+  })
+
+  // Authenticated /health includes storage metadata
+  const authHealth = await r
+    .get('/health')
+    .set('x-rankcast-auth', token)
+    .expect(200)
+  expect(authHealth.body).toMatchObject({
+    ok: true,
+    storage: 'mongodb',
+    locked: true,
+    overlayProtected: true,
   })
 
   // Authenticated dashboard can read status (receiving overlayKey) and mutate

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Download, ChartNoAxesCombined, List, Activity } from 'lucide-react'
 import { Graph, date, type Props } from './Overview'
-import { download } from '../services/client'
+import { authHeaders, download } from '../services/client'
 import { rank } from '../../../shared/src/rank'
 import {
   stats,
@@ -174,7 +174,7 @@ export function Logs({ p, act }: Props) {
           <button
             onClick={async () => {
               try {
-                const r = await fetch('/api/health')
+                const r = await fetch('/api/health', { headers: authHeaders() })
                 if (!r.ok) {
                   set('Server bermasalah')
                   return

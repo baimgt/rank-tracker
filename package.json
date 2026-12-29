@@ -17,7 +17,8 @@
     "test": "vitest run backend/tests",
     "test:e2e": "playwright test",
     "lint": "eslint backend/src frontend/src shared/src",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "admin:mfa": "tsx backend/src/scripts/generate-mfa.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0",

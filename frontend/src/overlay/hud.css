@@ -25,19 +25,99 @@
   position: relative;
   isolation: isolate;
   color: #f4f6fa;
-  background:
-    linear-gradient(
-      124deg,
-      color-mix(in srgb, var(--accent) 13%, transparent),
-      transparent 42%
+  background-color: var(--base);
+  background-image:
+    radial-gradient(
+      110% 85% at 14% 12%,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent 55%
     ),
-    var(--base);
-  border: 1.5px solid color-mix(in srgb, var(--accent) 64%, transparent);
+    radial-gradient(
+      85% 75% at 92% 96%,
+      color-mix(in srgb, var(--accent) 14%, transparent),
+      transparent 58%
+    ),
+    linear-gradient(165deg, #ffffff0b 0%, transparent 38%, #00000038 100%);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 52%, #ffffff18);
   border-radius: 22px;
   box-shadow:
-    0 5px 16px #0005,
-    inset 0 0 40px #ffffff04;
+    0 12px 32px #0000007a,
+    0 0 24px color-mix(in srgb, var(--accent) 16%, transparent),
+    inset 0 1px 0 #ffffff24,
+    inset 0 -1px 0 #00000055,
+    inset 0 0 42px color-mix(in srgb, var(--accent) 7%, transparent);
   --glow: transparent;
+}
+.hudFx {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #ffffff05 0 1px,
+    transparent 1px 11px
+  );
+}
+.fxSpot {
+  position: absolute;
+  top: -34px;
+  left: -18px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 34%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 10%, transparent) 42%,
+    transparent 72%
+  );
+  animation: spotPulse 4.4s ease-in-out infinite alternate;
+}
+.fxOrb {
+  position: absolute;
+  bottom: -65px;
+  right: -35px;
+  width: 230px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--accent) 22%, transparent) 0%,
+    transparent 68%
+  );
+  animation: spotPulse 5.6s ease-in-out 1.4s infinite alternate;
+}
+.fxSheen {
+  position: absolute;
+  top: -35%;
+  bottom: -35%;
+  left: -45%;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 10%, #ffffff10) 35%,
+    #ffffff20 50%,
+    color-mix(in srgb, var(--accent) 10%, #ffffff10) 65%,
+    transparent 100%
+  );
+  transform: skewX(-24deg) translateX(0);
+  animation: glassSheen 6.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.vertical .fxSpot {
+  top: -28px;
+  left: calc(50% - 115px);
+  width: 230px;
+  height: 210px;
+}
+.compact .fxSpot {
+  top: -45px;
+  left: -10px;
+  width: 170px;
+  height: 170px;
 }
 .hud:before {
   content: '';
@@ -52,12 +132,79 @@
 .hud:after {
   content: '';
   position: absolute;
-  top: -2px;
-  left: 20%;
-  width: 60%;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  box-shadow: 0 3px 18px #ffffff18;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 1;
+  background: conic-gradient(
+    from var(--rim-angle, 0deg),
+    transparent 0deg,
+    color-mix(in srgb, var(--accent) 55%, transparent) 18deg,
+    color-mix(in srgb, var(--accent) 65%, white) 32deg,
+    #ffffff 38deg,
+    color-mix(in srgb, var(--accent) 55%, white) 44deg,
+    transparent 64deg,
+    transparent 180deg,
+    color-mix(in srgb, var(--accent) 45%, transparent) 198deg,
+    color-mix(in srgb, var(--accent) 70%, white) 214deg,
+    #ffffff 219deg,
+    color-mix(in srgb, var(--accent) 45%, white) 225deg,
+    transparent 246deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.92;
+  animation: rimSpin 3.6s linear infinite;
+}
+.rimGlow {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  padding: 2.5px;
+  pointer-events: none;
+  z-index: 0;
+  background: conic-gradient(
+    from var(--rim-angle, 0deg),
+    transparent 0deg,
+    var(--accent) 36deg,
+    transparent 68deg,
+    transparent 180deg,
+    var(--accent) 216deg,
+    transparent 250deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  filter: blur(5px);
+  opacity: 0.52;
+  animation: rimSpin 3.6s linear infinite;
+}
+.hud[data-aura='fire_border']:after,
+.hud[data-aura='gold_lightning']:after,
+.hud[data-aura='dragon_fire']:after,
+.hud[data-aura='crystal']:after,
+.hud[data-aura='galaxy']:after,
+.hud[data-aura='royal_gold']:after,
+.hud[data-aura='celestial']:after,
+.hud[data-aura='fire_border'] .rimGlow,
+.hud[data-aura='gold_lightning'] .rimGlow,
+.hud[data-aura='dragon_fire'] .rimGlow,
+.hud[data-aura='crystal'] .rimGlow,
+.hud[data-aura='galaxy'] .rimGlow,
+.hud[data-aura='royal_gold'] .rimGlow,
+.hud[data-aura='celestial'] .rimGlow {
+  animation-duration: 2.4s;
+}
+@property --rim-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
 }
 .hud[data-aura='orange_glow'] {
   --glow: #ff9d42aa;
@@ -138,18 +285,24 @@
   display: flex;
   align-items: center;
 }
+.identity,
+.metrics,
+.results,
+.goal {
+  position: relative;
+  z-index: 1;
+}
 .identity {
   gap: 14px;
 }
 .hud .emblem {
-  width: 82px;
-  height: 92px;
+  width: 84px;
+  height: 94px;
   object-fit: contain;
   color: var(--accent);
-  filter: drop-shadow(
-    0 3px 10px color-mix(in srgb, var(--accent) 30%, transparent)
-  );
-  animation: float 4s infinite alternate ease-in-out;
+  filter: drop-shadow(0 6px 14px #00000080)
+    drop-shadow(0 0 14px color-mix(in srgb, var(--accent) 42%, transparent));
+  animation: float 3.8s infinite alternate ease-in-out;
   flex-shrink: 0;
 }
 .ranktext {
@@ -159,10 +312,11 @@
 .ranktext small,
 .metrics small {
   display: block;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 2.3px;
-  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 2.5px;
+  color: color-mix(in srgb, var(--accent) 88%, white);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 36%, transparent);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -170,116 +324,175 @@
 .ranktext strong {
   display: block;
   font-size: 30px;
-  line-height: 1.2;
-  letter-spacing: -1.3px;
+  line-height: 1.18;
+  letter-spacing: -1.1px;
   text-transform: uppercase;
   font-weight: 850;
+  background: linear-gradient(
+    180deg,
+    #ffffff 22%,
+    color-mix(in srgb, var(--accent) 36%, #e7ecf7) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 8px #00000080);
 }
 .stars {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 82%, white);
   font-size: 44px;
-  font-weight: 800;
+  font-weight: 850;
   line-height: 1;
   gap: 6px;
   position: relative;
   padding-bottom: 7px;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 42%, transparent);
 }
 .stars small {
   position: absolute;
-  font-weight: 600;
+  font-weight: 650;
   bottom: -10px;
   right: 0;
   white-space: nowrap;
-  color: #b2b6c4;
+  color: #c2c8d8;
+  text-shadow: none;
   font-size: 12px;
 }
 .stars svg {
   width: 30px;
   height: 30px;
+  color: var(--accent);
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--accent) 70%, transparent)
+  );
 }
-.metrics {
+.hud .metrics {
   justify-content: space-evenly;
-  border-block: 1px solid #ffffff17;
-  padding: 12px 0;
+  background: linear-gradient(180deg, #ffffff09, #ffffff03);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, #ffffff14);
+  border-radius: 13px;
+  box-shadow: inset 0 1px 0 #ffffff14;
+  padding: 10px 4px;
 }
 .metrics > div {
   flex: 1;
   text-align: center;
 }
 .metrics > div + div {
-  border-left: 1px solid #ffffff17;
+  border-left: 1px solid #ffffff16;
 }
 .metrics small {
-  font-size: 11px;
-  letter-spacing: 1.35px;
-  color: #b7bdcc;
+  font-size: 10.5px;
+  letter-spacing: 1.5px;
+  color: #aeb6c9;
+  text-shadow: none;
 }
 .metrics b {
   justify-content: center;
   font-size: 26px;
-  font-weight: 750;
-  line-height: 1.2;
+  font-weight: 800;
+  line-height: 1.22;
   gap: 4px;
   animation: pop 0.42s;
 }
 .wins,
 .W {
   color: #52e5a7;
+  text-shadow: 0 0 14px #52e5a745;
 }
 .losses,
 .L {
   color: #ff657b;
+  text-shadow: 0 0 14px #ff657b45;
 }
 .streak {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 85%, white);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.streak svg {
+  filter: drop-shadow(
+    0 0 7px color-mix(in srgb, var(--accent) 75%, transparent)
+  );
+  animation: flameBeat 1.8s ease-in-out infinite alternate;
 }
 .results {
   gap: 6px;
   justify-content: space-between;
 }
 .results b {
-  background: #ffffff08;
-  color: #797f8e;
-  border: 1px solid #ffffff0e;
-  font-size: 12px;
+  background: #ffffff07;
+  color: #707789;
+  border: 1px solid #ffffff12;
+  box-shadow: inset 0 1px 0 #ffffff0d;
+  font-size: 11.5px;
+  font-weight: 750;
   flex: 1;
   line-height: 22px;
   text-align: center;
-  border-radius: 5px;
+  border-radius: 6px;
   animation: pop 0.3s;
 }
 .results .W {
-  color: #52e5a7;
-  background: #52e5a716;
+  color: #6df2ba;
+  background: linear-gradient(180deg, #52e5a72c, #52e5a710);
+  border-color: #52e5a748;
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 0 10px #52e5a722;
 }
 .results .L {
-  color: #ff657b;
-  background: #ff657b16;
+  color: #ff7c90;
+  background: linear-gradient(180deg, #ff657b2a, #ff657b10);
+  border-color: #ff657b48;
+  box-shadow:
+    inset 0 1px 0 #ffffff20,
+    0 0 10px #ff657b22;
 }
 .goal > div {
   justify-content: space-between;
-  font-size: 13px;
-  color: #bfc2d0;
+  font-size: 12.5px;
+  color: #c5cad8;
 }
 .goal strong {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent) 85%, white);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .track {
-  border-radius: 6px;
-  background: #ffffff17;
+  border-radius: 99px;
+  background: #ffffff14;
+  border: 1px solid #ffffff0f;
   overflow: hidden;
-  height: 5px;
+  height: 6px;
   margin-top: 7px;
+  position: relative;
 }
 .track i {
+  display: block;
+  position: relative;
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--accent) 58%, transparent),
-    var(--accent)
+    color-mix(in srgb, var(--accent) 55%, transparent),
+    var(--accent) 70%,
+    color-mix(in srgb, var(--accent) 45%, white) 100%
   );
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 65%, transparent);
   height: 100%;
   transition: width 0.6s;
-  border-radius: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+}
+.track i:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    #ffffff70 50%,
+    transparent 100%
+  );
+  width: 45%;
+  animation: barGlint 2.8s ease-in-out infinite;
 }
 .flags {
   position: absolute;
@@ -340,7 +553,10 @@
 }
 .compact .metrics {
   flex: 1.1;
+  background: none;
   border: none;
+  box-shadow: none;
+  padding: 0;
 }
 .compact .metrics small {
   letter-spacing: 0.45px;
@@ -454,7 +670,8 @@
   box-shadow: inset 0 0 15px #ff657b28;
 }
 .quiet *,
-.quiet:before {
+.quiet:before,
+.quiet:after {
   animation: none !important;
   transition: none !important;
 }
@@ -482,6 +699,58 @@
 @keyframes trail {
   to {
     background-position: 180% 0;
+  }
+}
+@keyframes rimSpin {
+  to {
+    --rim-angle: 360deg;
+  }
+}
+@keyframes spotPulse {
+  from {
+    opacity: 0.65;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+@keyframes glassSheen {
+  0%,
+  55% {
+    transform: skewX(-24deg) translateX(0);
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  88% {
+    transform: skewX(-24deg) translateX(520%);
+    opacity: 0.85;
+  }
+  100% {
+    transform: skewX(-24deg) translateX(520%);
+    opacity: 0;
+  }
+}
+@keyframes flameBeat {
+  from {
+    transform: scale(0.94);
+    opacity: 0.88;
+  }
+  to {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+@keyframes barGlint {
+  0% {
+    transform: translateX(-120%);
+  }
+  60%,
+  100% {
+    transform: translateX(340%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

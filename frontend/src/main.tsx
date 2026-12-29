@@ -36,6 +36,8 @@ import { Overview } from './pages/Overview'
 import { Designer } from './pages/Designer'
 import { Demo } from './pages/Demo'
 import { Logs, History } from './pages/History'
+import { AdminPage } from './pages/Admin'
+
 const nav = [
   ['/dashboard', 'Ringkasan', LayoutDashboard],
   ['/designer', 'Designer', SlidersHorizontal],
@@ -43,8 +45,15 @@ const nav = [
   ['/demo', 'Demo Lab', FlaskConical],
   ['/logs', 'Log', Activity],
 ] as const
-function LockScreen({ onUnlock }: { onUnlock: () => Promise<void> }) {
-  const [password, setPassword] = useState('')
+
+function LockScreen({
+  codeLogin,
+  onUnlock,
+}: {
+  codeLogin: boolean
+  onUnlock: () => Promise<void>
+}) {
+  const [secret, setSecret] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   return (
@@ -61,11 +70,12 @@ function LockScreen({ onUnlock }: { onUnlock: () => Promise<void> }) {
         <section className="lockCard">
           <h2>
             <Lock />
-            Dashboard terkunci
+            {codeLogin ? 'Masuk dengan Kode Akses' : 'Dashboard terkunci'}
           </h2>
           <p>
-            Masukkan password dashboard yang dikonfigurasi pada server untuk
-            mengelola sesi dan overlay OBS.
+            {codeLogin
+              ? 'Masukkan kode akses yang diberikan oleh admin untuk membuka dashboard dan overlay OBS Anda.'
+              : 'Masukkan password dashboard yang dikonfigurasi pada server untuk mengelola sesi dan overlay OBS.'}
           </p>
           <form
             onSubmit={async (e) => {
@@ -73,7 +83,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => Promise<void> }) {
               setBusy(true)
               setError('')
               try {
-                await unlock(password)
+                await unlock(secret)
                 await onUnlock()
               } catch (err) {
                 setError((err as Error).message)
@@ -83,13 +93,15 @@ function LockScreen({ onUnlock }: { onUnlock: () => Promise<void> }) {
             }}
           >
             <label>
-              Password dashboard
+              {codeLogin ? 'Kode akses' : 'Password dashboard'}
               <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                placeholder="Masukkan password"
+                type={codeLogin ? 'text' : 'password'}
+                value={secret}
+                onChange={(e) => setSecret(e.target.value)}
+                autoComplete={codeLogin ? 'off' : 'current-password'}
+                placeholder={
+                  codeLogin ? 'RC-XXXX-XXXX-XXXX' : 'Masukkan password'
+                }
                 required
                 autoFocus
               />
@@ -104,6 +116,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => Promise<void> }) {
     </div>
   )
 }
+
 function PanelApp() {
   const loc = useLocation(),
     navigate = useNavigate()
@@ -122,8 +135,10 @@ function PanelApp() {
     }
   }
   useEffect(() => {
-    refreshAuth()
-    const onExpired = () => setAuth({ required: true, authenticated: false })
+    void refreshAuth()
+    const onExpired = () => {
+      void refreshAuth()
+    }
     window.addEventListener('rankcast:unauthorized', onExpired)
     return () => window.removeEventListener('rankcast:unauthorized', onExpired)
   }, [])
@@ -133,6 +148,7 @@ function PanelApp() {
     true,
     ready,
     auth?.overlayKey || '',
+    auth?.overlayToken || '',
   )
   const p = data as Panel | undefined
   const [msg, notify] = useState(''),
@@ -167,7 +183,9 @@ function PanelApp() {
     }
   }
   if (auth && auth.required && !auth.authenticated)
-    return <LockScreen onUnlock={refreshAuth} />
+    return (
+      <LockScreen codeLogin={!!auth.codeLogin} onUnlock={refreshAuth} />
+    )
   const props = { p: p!, cue, busy, act }
   return (
     <div className="app">
@@ -208,7 +226,7 @@ function PanelApp() {
                 title="Kunci dashboard"
                 onClick={async () => {
                   await lock()
-                  setAuth({ required: true, authenticated: false })
+                  await refreshAuth()
                 }}
               >
                 <LogOut />
@@ -268,6 +286,14 @@ function PanelApp() {
               <span>
                 ● &nbsp; {offline ? 'OFFLINE' : p.status} ·{' '}
                 {p.mode === 'LIVE' ? 'MLBB' : 'Simulator lokal'}
+                {auth?.user
+                  ? ' · Akses s/d ' +
+                    new Date(auth.user.expiresAt).toLocaleDateString('id-ID', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })
+                  : ''}
               </span>
               <button
                 className="plain"
@@ -307,10 +333,19 @@ function PanelApp() {
     </div>
   )
 }
+
 function Overlay() {
   const mode = location.pathname === '/overlay/demo' ? 'DEMO' : 'LIVE'
-  const overlayKey = new URLSearchParams(location.search).get('key') || ''
-  const { data, cue, offline } = useStream(mode, false, true, overlayKey)
+  const params = new URLSearchParams(location.search)
+  const overlayKey = params.get('key') || ''
+  const overlayToken = params.get('u') || ''
+  const { data, cue, offline } = useStream(
+    mode,
+    false,
+    true,
+    overlayKey,
+    overlayToken,
+  )
   if (!data) return null
   const layout = location.pathname.split('/')[2]
   const style: Style =
@@ -324,11 +359,15 @@ function Overlay() {
     />
   )
 }
+
 const obs = location.pathname.startsWith('/overlay')
+const isAdmin = location.pathname.startsWith('/admin')
 if (obs) document.documentElement.className = 'obs'
 createRoot(document.getElementById('root')!).render(
   obs ? (
     <Overlay />
+  ) : isAdmin ? (
+    <AdminPage />
   ) : (
     <BrowserRouter>
       <PanelApp />

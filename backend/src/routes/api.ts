@@ -1,4 +1,4 @@
-import { Router } from 'express'
+import { Router, type Request } from 'express'
 import { z } from 'zod'
 import { win, loss, special, extra } from '../../../shared/src/effects'
 import type { Controller } from '../services/controller'
@@ -6,16 +6,33 @@ import { stats, outcome } from '../services/statistics.service'
 import { ensure } from '../config'
 import {
   cookieHeader,
-  isDashboardAuthorized,
+  extractToken,
+  isAdminAuthorized,
   safeEqual,
   signToken,
+  signUserToken,
+  verifyToken,
+  verifyUserToken,
 } from '../middleware/auth'
+import type { TenantManager } from '../services/tenant.service'
+import { isUserActive, type UserRecord, type UserStore } from '../services/user.service'
+
 export type RouteOptions = {
   storage?: 'mongodb' | 'file'
   dashboardPassword?: string | null
   overlayKey?: string | null
   secureCookie?: boolean
+  authSecret?: string | null
+  adminSecret?: string | null
+  adminConfigured?: boolean
+  users?: UserStore
+  tenants?: TenantManager
 }
+
+type ResolvedAccess =
+  | { ok: true; tenantId: string; kind: 'owner' | 'user'; user?: UserRecord }
+  | { ok: false; message: string }
+
 export function routes(
   live: Controller,
   demo: Controller,
@@ -27,26 +44,100 @@ export function routes(
   const password = options.dashboardPassword ?? null
   const oKey = options.overlayKey ?? null
   const secureCookie = !!options.secureCookie
+  const adminConfigured = !!options.adminConfigured
+  const authSecret = options.authSecret ?? password ?? null
+  const adminSecret = options.adminSecret ?? null
+  const users = options.users
+  const tenants = options.tenants
+  const required = !!(password || adminConfigured)
   const failures = new Map<string, { count: number; resetAt: number }>()
+
+  function resolveAccess(req: Request): ResolvedAccess {
+    const token = extractToken(req)
+    if (token && authSecret && users) {
+      const userId = verifyUserToken(token, authSecret)
+      if (userId) {
+        const user = users.findById(userId)
+        if (!user) return { ok: false, message: 'Kode akses tidak ditemukan.' }
+        if (user.revoked)
+          return {
+            ok: false,
+            message: 'Kode akses telah dinonaktifkan oleh admin.',
+          }
+        if (!isUserActive(user))
+          return {
+            ok: false,
+            message: 'Kode akses sudah kedaluwarsa. Hubungi admin.',
+          }
+        return { ok: true, tenantId: user.id, kind: 'user', user }
+      }
+    }
+    if (!required) return { ok: true, tenantId: 'default', kind: 'owner' }
+    if (password && verifyToken(token, password))
+      return { ok: true, tenantId: 'default', kind: 'owner' }
+    if (isAdminAuthorized(req, adminSecret))
+      return { ok: true, tenantId: 'default', kind: 'owner' }
+    return {
+      ok: false,
+      message: adminConfigured
+        ? 'Masukkan kode akses untuk membuka dashboard.'
+        : 'Login dashboard diperlukan.',
+    }
+  }
+
+  async function resolveController(tenantId: string, isDemo: boolean) {
+    if (tenantId === 'default' || !tenants) return isDemo ? demo : live
+    const ctrls = await tenants.get(tenantId)
+    return isDemo ? ctrls.DEMO : ctrls.LIVE
+  }
+
   const r = Router()
-  r.get('/health', (_, res) => {
-    res.json({
-      ok: true,
-      storage,
-      locked: !!password,
-      overlayProtected: !!oKey,
-    })
+  r.get('/health', (req, res) => {
+    const access = resolveAccess(req)
+    if (access.ok) {
+      res.json({
+        ok: true,
+        storage,
+        locked: required,
+        overlayProtected: !!oKey,
+        adminEnabled: adminConfigured,
+      })
+      return
+    }
+    res.json({ ok: true })
   })
   r.get('/auth/status', (req, res) => {
-    const authenticated = isDashboardAuthorized(req, password)
+    const access = resolveAccess(req)
+    if (access.ok) {
+      res.json({
+        required,
+        authenticated: true,
+        kind: access.kind,
+        codeLogin: adminConfigured,
+        passwordLogin: !!password,
+        ...(access.user
+          ? {
+              user: {
+                name: access.user.name,
+                expiresAt: access.user.expiresAt,
+              },
+              overlayToken: access.user.overlayToken,
+            }
+          : oKey
+            ? { overlayKey: oKey }
+            : {}),
+      })
+      return
+    }
     res.json({
-      required: !!password,
-      authenticated,
-      ...(authenticated && oKey ? { overlayKey: oKey } : {}),
+      required,
+      authenticated: false,
+      codeLogin: adminConfigured,
+      passwordLogin: !!password,
     })
   })
   r.post('/auth/unlock', (req, res) => {
-    if (!password) {
+    if (!required) {
       res.json({ ok: true })
       return
     }
@@ -60,35 +151,108 @@ export function routes(
       return
     }
     const parsed = z
-      .object({ password: z.string().min(1).max(200) })
+      .object({
+        code: z.string().trim().min(1).max(200).optional(),
+        password: z.string().min(1).max(200).optional(),
+      })
       .safeParse(req.body)
-    if (!parsed.success || !safeEqual(parsed.data.password, password)) {
+    const secretInput = parsed.success
+      ? parsed.data.code || parsed.data.password || ''
+      : ''
+    const recordFailure = () => {
+      if (failures.size > 500) {
+        for (const [k, v] of failures.entries()) {
+          if (v.resetAt <= now) failures.delete(k)
+        }
+        if (failures.size > 500) failures.clear()
+      }
       const nextCount = rec && rec.resetAt > now ? rec.count + 1 : 1
       failures.set(ip, { count: nextCount, resetAt: now + 60000 })
-      res.status(401).json({ error: 'Password dashboard salah.' })
+    }
+    if (!secretInput) {
+      recordFailure()
+      res.status(400).json({ error: 'Masukkan kode akses atau password.' })
       return
     }
-    failures.delete(ip)
-    const token = signToken(password, now)
-    res.setHeader('Set-Cookie', cookieHeader(token, secureCookie))
-    res.json({ ok: true, token })
+    if (users && authSecret) {
+      const user = users.findByCode(secretInput)
+      if (user) {
+        if (user.revoked) {
+          recordFailure()
+          res
+            .status(403)
+            .json({ error: 'Kode akses telah dinonaktifkan oleh admin.' })
+          return
+        }
+        if (!isUserActive(user, now)) {
+          recordFailure()
+          res.status(403).json({
+            error:
+              'Kode akses sudah kedaluwarsa. Hubungi admin untuk perpanjangan.',
+          })
+          return
+        }
+        failures.delete(ip)
+        const token = signUserToken(
+          user.id,
+          authSecret,
+          Date.parse(user.expiresAt),
+          now,
+        )
+        res.setHeader('Set-Cookie', cookieHeader(token, secureCookie))
+        res.json({
+          ok: true,
+          token,
+          kind: 'user',
+          user: { name: user.name, expiresAt: user.expiresAt },
+          overlayToken: user.overlayToken,
+        })
+        return
+      }
+    }
+    if (password && safeEqual(secretInput, password)) {
+      failures.delete(ip)
+      const token = signToken(password, now)
+      res.setHeader('Set-Cookie', cookieHeader(token, secureCookie))
+      res.json({ ok: true, token, kind: 'owner' })
+      return
+    }
+    recordFailure()
+    res.status(401).json({
+      error: adminConfigured
+        ? 'Kode akses tidak valid.'
+        : 'Password dashboard salah.',
+    })
   })
   r.post('/auth/lock', (_req, res) => {
     res.setHeader('Set-Cookie', cookieHeader(null, secureCookie))
     res.json({ ok: true })
   })
   r.use(async (req, res) => {
-    const c = req.query.mode === 'DEMO' ? demo : live
+    const isDemo = req.query.mode === 'DEMO'
     const path = req.path.slice(1)
     if (path === 'overlay/snapshot' && req.method === 'GET') {
-      if (oKey) {
+      const uToken = typeof req.query.u === 'string' ? req.query.u.trim() : ''
+      if (uToken) {
+        const user = users?.findByOverlayToken(uToken)
+        ensure(
+          user && isUserActive(user),
+          'Overlay tidak aktif atau kode akses kedaluwarsa.',
+          403,
+        )
+        const c = await resolveController(user.id, isDemo)
+        res.json(c.view())
+        return
+      }
+      if (oKey || required) {
         const provided = typeof req.query.key === 'string' ? req.query.key : ''
+        const access = resolveAccess(req)
         const ok =
-          (!!provided && safeEqual(provided, oKey)) ||
-          isDashboardAuthorized(req, password)
+          (!!oKey && !!provided && safeEqual(provided, oKey)) ||
+          (access.ok && access.tenantId === 'default')
         ensure(ok, 'Kunci overlay diperlukan.', 403)
       }
-      res.json(c.view())
+      res.json((isDemo ? demo : live).view())
       return
     }
     ensure(
@@ -96,21 +260,27 @@ export function routes(
       'Panel lokal diperlukan.',
       403,
     )
-    if (!isDashboardAuthorized(req, password)) {
+    const access = resolveAccess(req)
+    if (!access.ok) {
       res.status(401).json({
-        error: 'Login dashboard diperlukan.',
+        error: access.message,
         authRequired: true,
       })
       return
     }
-    const attachKey = <T extends Record<string, unknown>>(panel: T) =>
-      oKey ? { ...panel, overlayKey: oKey } : panel
+    const c = await resolveController(access.tenantId, isDemo)
+    const attachMeta = <T extends Record<string, unknown>>(panel: T) =>
+      access.user
+        ? { ...panel, overlayToken: access.user.overlayToken }
+        : oKey
+          ? { ...panel, overlayKey: oKey }
+          : panel
     if (req.method === 'GET') {
       const p = c.panel(),
         s = p.sessions.find((x) => x.id === req.query.id) ?? p.sessions.at(-1)
       switch (path) {
         case 'status':
-          res.json(attachKey(p))
+          res.json(attachMeta(p))
           return
         case 'player':
           res.json(p.player)
@@ -178,7 +348,7 @@ export function routes(
     }
     if (req.method === 'PATCH' && /^matches\/[^/]+\/correction$/.test(path)) {
       res.json(
-        attachKey(
+        attachMeta(
           await c.run('correction', {
             ...req.body,
             id: decodeURIComponent(path.split('/')[1]),
@@ -193,7 +363,7 @@ export function routes(
       'Rute tidak tersedia.',
       404,
     )
-    res.json(attachKey(await c.run(path, req.body)))
+    res.json(attachMeta(await c.run(path, req.body)))
   })
   return r
 }

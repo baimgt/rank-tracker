@@ -274,15 +274,21 @@ export function Preview({
 }) {
   const [copied, copy] = useState(false)
   const [width, height] = layouts[data.style.layout]
-  const keyParam =
-    'overlayKey' in data && typeof data.overlayKey === 'string' && data.overlayKey
-      ? '?key=' + encodeURIComponent(data.overlayKey)
-      : ''
+  const tokenParam =
+    'overlayToken' in data &&
+    typeof data.overlayToken === 'string' &&
+    data.overlayToken
+      ? '?u=' + encodeURIComponent(data.overlayToken)
+      : 'overlayKey' in data &&
+          typeof data.overlayKey === 'string' &&
+          data.overlayKey
+        ? '?key=' + encodeURIComponent(data.overlayKey)
+        : ''
   const url =
     location.origin +
     '/overlay' +
     (data.mode === 'DEMO' ? '/demo' : '') +
-    keyParam
+    tokenParam
   const empty = !data.player
   const preview = empty
     ? {

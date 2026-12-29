@@ -29,6 +29,9 @@ function memoryCollection() {
       docs.set(filter._id, structuredClone(replacement))
       return { acknowledged: true }
     },
+    async deleteMany() {
+      return { acknowledged: true, deletedCount: 0 }
+    },
   } as unknown as StateCollection
   return { collection, docs }
 }

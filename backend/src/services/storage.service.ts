@@ -6,12 +6,20 @@ import { rank } from '../../../shared/src/rank'
 import type { State, Mode } from '../../../shared/src/types'
 import { now } from './session.service'
 import { stats } from './statistics.service'
+import {
+  FileUserStore,
+  MongoUserStore,
+  type UserDocument,
+  type UserStore,
+} from './user.service'
+
 export interface StateStore {
   readonly mode: Mode
   value: State
   load(): Promise<void>
   commit(next: State, purge?: boolean): Promise<void>
 }
+
 export type StateSummary = {
   rank: string | null
   stars: number | null
@@ -26,21 +34,30 @@ export type StateSummary = {
   wr: number | null
   sessionsCount: number
 }
+
 export type StateDocument = State & {
-  _id: Mode
+  _id: string
+  tenantId?: string
   updatedAt: Date
   summary: StateSummary
 }
+
 export type StateCollection = Pick<
   Collection<StateDocument>,
-  'findOne' | 'replaceOne'
+  'findOne' | 'replaceOne' | 'deleteMany'
 >
+
 export type StorageHandle = {
   kind: 'mongodb' | 'file'
   label: string
   stores: Record<Mode, StateStore>
+  users: UserStore
+  openTenant(tenantId: string): Promise<Record<Mode, StateStore>>
+  deleteTenant(tenantId: string): Promise<void>
+  readTenantSummary(tenantId: string): Promise<StateSummary | null>
   close(): Promise<void>
 }
+
 export function initial(mode: Mode): State {
   const demo = mode === 'DEMO'
   return {
@@ -59,9 +76,11 @@ export function initial(mode: Mode): State {
     retention: 100,
   }
 }
+
 export function log(d: State, message: string) {
   d.logs = [{ at: now(), message }, ...d.logs].slice(0, 100)
 }
+
 function migrate(raw: unknown): unknown {
   if (raw && typeof raw === 'object' && 'schemaVersion' in raw) {
     const obj = { ...(raw as Record<string, unknown>) }
@@ -74,6 +93,7 @@ function migrate(raw: unknown): unknown {
   }
   return raw
 }
+
 export function summarize(d: State): StateSummary {
   const latest = d.sessions.at(-1)
   const st = stats(latest)
@@ -93,6 +113,7 @@ export function summarize(d: State): StateSummary {
     sessionsCount: d.sessions.length,
   }
 }
+
 export function resolveDbName(uri: string, explicit?: string) {
   if (explicit?.trim()) return explicit.trim()
   try {
@@ -103,6 +124,18 @@ export function resolveDbName(uri: string, explicit?: string) {
   }
   return 'rankcast'
 }
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function assertTenantId(tenantId: string) {
+  if (tenantId !== 'default' && !UUID_RE.test(tenantId))
+    throw Error('ID tenant tidak valid.')
+}
+export function tenantDocId(tenantId: string, mode: Mode) {
+  assertTenantId(tenantId)
+  return tenantId === 'default' ? mode : 'u:' + tenantId + ':' + mode
+}
+
 export class Store implements StateStore {
   dir: string
   file: string
@@ -176,16 +209,20 @@ export class Store implements StateStore {
     this.value = valid
   }
 }
+
 export class MongoStore implements StateStore {
   value: State
+  private readonly docId: string
   constructor(
     private readonly collection: StateCollection,
     readonly mode: Mode,
+    readonly tenantId = 'default',
   ) {
+    this.docId = tenantDocId(tenantId, mode)
     this.value = initial(mode)
   }
   async load() {
-    const doc = await this.collection.findOne({ _id: this.mode })
+    const doc = await this.collection.findOne({ _id: this.docId })
     if (!doc) {
       await this.commit(this.value)
       return
@@ -209,14 +246,16 @@ export class MongoStore implements StateStore {
     if (valid.mode !== this.mode) throw Error('mode')
     const doc: StateDocument = {
       ...valid,
-      _id: this.mode,
+      _id: this.docId,
+      tenantId: this.tenantId,
       updatedAt: new Date(),
       summary: summarize(valid),
     }
-    await this.collection.replaceOne({ _id: this.mode }, doc, { upsert: true })
+    await this.collection.replaceOne({ _id: this.docId }, doc, { upsert: true })
     this.value = valid
   }
 }
+
 export async function createStorage(options: {
   root: string
   mongoUri: string | null
@@ -232,15 +271,50 @@ export async function createStorage(options: {
       const db = client.db(dbName)
       await db.command({ ping: 1 })
       const collection = db.collection<StateDocument>('states')
+      const usersCol = db.collection<UserDocument>('users')
+      const users = new MongoUserStore(usersCol)
       const stores: Record<Mode, StateStore> = {
-        LIVE: new MongoStore(collection, 'LIVE'),
-        DEMO: new MongoStore(collection, 'DEMO'),
+        LIVE: new MongoStore(collection, 'LIVE', 'default'),
+        DEMO: new MongoStore(collection, 'DEMO', 'default'),
       }
-      await Promise.all(Object.values(stores).map((s) => s.load()))
+      await Promise.all([
+        users.load(),
+        ...Object.values(stores).map((s) => s.load()),
+      ])
       return {
         kind: 'mongodb',
         label: 'MongoDB (' + dbName + ')',
         stores,
+        users,
+        async openTenant(tenantId: string) {
+          assertTenantId(tenantId)
+          if (tenantId === 'default') return stores
+          const next: Record<Mode, StateStore> = {
+            LIVE: new MongoStore(collection, 'LIVE', tenantId),
+            DEMO: new MongoStore(collection, 'DEMO', tenantId),
+          }
+          await Promise.all(Object.values(next).map((s) => s.load()))
+          return next
+        },
+        async deleteTenant(tenantId: string) {
+          assertTenantId(tenantId)
+          if (tenantId === 'default') return
+          await collection.deleteMany({
+            _id: {
+              $in: [
+                tenantDocId(tenantId, 'LIVE'),
+                tenantDocId(tenantId, 'DEMO'),
+              ],
+            },
+          })
+        },
+        async readTenantSummary(tenantId: string) {
+          const doc = await collection.findOne({
+            _id: tenantDocId(tenantId, 'LIVE'),
+          })
+          if (!doc) return null
+          return doc.summary ?? summarize(state.parse(migrate(doc)))
+        },
         close: () => client.close(),
       }
     } catch (err) {
@@ -250,15 +324,54 @@ export async function createStorage(options: {
   }
   const unlock = await writerLock(options.root)
   try {
+    const users = new FileUserStore(options.root)
     const stores: Record<Mode, StateStore> = {
       LIVE: new Store(options.root, 'LIVE'),
       DEMO: new Store(options.root, 'DEMO'),
     }
-    await Promise.all(Object.values(stores).map((s) => s.load()))
+    await Promise.all([
+      users.load(),
+      ...Object.values(stores).map((s) => s.load()),
+    ])
     return {
       kind: 'file',
       label: 'JSON lokal (' + options.root + ')',
       stores,
+      users,
+      async openTenant(tenantId: string) {
+        assertTenantId(tenantId)
+        if (tenantId === 'default') return stores
+        const dir = join(options.root, 'users', tenantId)
+        const next: Record<Mode, StateStore> = {
+          LIVE: new Store(dir, 'LIVE'),
+          DEMO: new Store(dir, 'DEMO'),
+        }
+        await Promise.all(Object.values(next).map((s) => s.load()))
+        return next
+      },
+      async deleteTenant(tenantId: string) {
+        assertTenantId(tenantId)
+        if (tenantId === 'default') return
+        await rm(join(options.root, 'users', tenantId), {
+          recursive: true,
+          force: true,
+        })
+      },
+      async readTenantSummary(tenantId: string) {
+        assertTenantId(tenantId)
+        const file =
+          tenantId === 'default'
+            ? join(options.root, 'LIVE', 'state.json')
+            : join(options.root, 'users', tenantId, 'LIVE', 'state.json')
+        try {
+          const parsed = state.parse(
+            migrate(JSON.parse(await readFile(file, 'utf8'))),
+          )
+          return summarize(parsed)
+        } catch {
+          return null
+        }
+      },
       close: unlock,
     }
   } catch (err) {
@@ -266,6 +379,7 @@ export async function createStorage(options: {
     throw err
   }
 }
+
 export async function writerLock(root: string) {
   await mkdir(root, { recursive: true })
   const file = join(root, 'writer.lock')

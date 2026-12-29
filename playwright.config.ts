@@ -15,6 +15,7 @@ export default defineConfig({
     url: 'http://127.0.0.1:3198/api/health',
     env: {
       PORT: '3198',
+      RANKCAST_NO_DOTENV: '1',
       RANKCAST_DATA: join(tmpdir(), 'rankcast-tests-' + Date.now()),
     },
     timeout: 20000,

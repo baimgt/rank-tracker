@@ -221,6 +221,12 @@ export function Hud({
                 } as CSSProperties
               }
             >
+              {!reduced && <i className="rimGlow" aria-hidden />}
+              <div className="hudFx" aria-hidden>
+                <span className="fxSpot" />
+                <span className="fxOrb" />
+                {!reduced && <span className="fxSheen" />}
+              </div>
               <div className="identity">
                 {v.emblem && (
                   <Emblem

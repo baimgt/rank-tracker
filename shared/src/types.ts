@@ -44,6 +44,7 @@ export type Panel = Snapshot &
     nextSend: number
     nextSync: number
     overlayKey?: string
+    overlayToken?: string
   }
 export type Effect = {
   title: string

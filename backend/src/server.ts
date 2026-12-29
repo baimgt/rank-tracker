@@ -10,16 +10,25 @@ import {
   mongoUri,
   mongoDb,
   publicOrigins,
+  isHfSpace,
+  renderUrl,
   dashboardPassword,
-  overlayKey,
+  effectiveOverlayKey,
+  adminEmail,
+  adminPassword,
+  adminMfaSecret,
+  adminConfigured,
+  authSecret,
+  adminSecret,
   Problem,
 } from './config'
-import { AuthorizedProvider } from './providers/authorized.provider'
 import { createStorage, type StorageHandle } from './services/storage.service'
-import { Controller } from './services/controller'
+import { TenantManager } from './services/tenant.service'
 import { sockets } from './socket'
 import { routes } from './routes/api'
+import { adminRoutes } from './routes/admin'
 import { local } from './middleware/local'
+
 let storage: StorageHandle
 try {
   storage = await createStorage({ root, mongoUri, mongoDb })
@@ -32,24 +41,48 @@ try {
   )
   process.exit(1)
 }
+
 const app = express(),
   server = createServer(app)
-const emit = sockets(server, (mode) => controllers[mode].view())
-const api = new AuthorizedProvider()
-const controllers: Record<'LIVE' | 'DEMO', Controller> = {
-  LIVE: new Controller(storage.stores.LIVE, api, emit),
-  DEMO: new Controller(storage.stores.DEMO, api, emit),
-}
+const tenants = new TenantManager(storage)
+const io = sockets(
+  server,
+  async (tenantId, mode) => (await tenants.get(tenantId))[mode].view(),
+  storage.users,
+)
+tenants.setEmitter((tenantId, s, cue) => io.emit(tenantId, s, cue))
+
+const secureCookie = publicOrigins.some((u) => u.protocol === 'https:')
+
 app.disable('x-powered-by')
-if (publicOrigins.length) app.set('trust proxy', 1)
+if (publicOrigins.length)
+  app.set('trust proxy', isHfSpace || renderUrl ? 1 : 'loopback')
 app.use(local, express.json({ limit: '16kb' }))
 app.use(
+  '/api/admin',
+  adminRoutes({
+    email: adminEmail,
+    password: adminPassword,
+    mfaSecret: adminMfaSecret,
+    adminSecret,
+    secureCookie,
+    users: storage.users,
+    tenants,
+    disconnectTenant: (id) => io.disconnectTenant(id),
+  }),
+)
+app.use(
   '/api',
-  routes(controllers.LIVE, controllers.DEMO, {
+  routes(tenants.default.LIVE, tenants.default.DEMO, {
     storage: storage.kind,
     dashboardPassword,
-    overlayKey,
-    secureCookie: publicOrigins.some((u) => u.protocol === 'https:'),
+    overlayKey: effectiveOverlayKey,
+    secureCookie,
+    authSecret,
+    adminSecret,
+    adminConfigured,
+    users: storage.users,
+    tenants,
   }),
 )
 app.use(express.static('frontend/dist'))
@@ -73,7 +106,10 @@ const errors: ErrorRequestHandler = (err, _req, res, _next) => {
   })
 }
 app.use(errors)
-setInterval(() => controllers.LIVE.tick(), 1000).unref()
+setInterval(
+  () => tenants.tickAll((id) => io.disconnectTenant(id)),
+  1000,
+).unref()
 server.on('error', async () => {
   await storage.close()
   console.error('Port tidak tersedia. Periksa aplikasi yang sedang berjalan.')
@@ -89,7 +125,11 @@ server.listen(port, host, () => {
       url +
       ' • ' +
       storage.label +
-      (dashboardPassword ? ' • Dashboard terkunci' : ''),
+      (adminConfigured
+        ? ' • Admin MFA aktif'
+        : dashboardPassword
+          ? ' • Dashboard terkunci'
+          : ''),
   )
   if (
     process.env.RANKCAST_OPEN === '1' &&

@@ -1,5 +1,8 @@
-import 'dotenv/config'
+import dotenv from 'dotenv'
+import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { base32Decode } from './middleware/totp'
+if (process.env.RANKCAST_NO_DOTENV !== '1') dotenv.config()
 import config from '../config/streak-effects.json'
 const durations = { durationMs: z.number().min(300).max(10000) }
 const sorted = (values: number[]) =>
@@ -69,6 +72,43 @@ if (mongoUri && !/^mongodb(\+srv)?:\/\//.test(mongoUri))
 export const mongoDb = process.env.MONGODB_DB?.trim() || undefined
 export const dashboardPassword = process.env.DASHBOARD_PASSWORD?.trim() || null
 export const overlayKey = process.env.OVERLAY_KEY?.trim() || null
+export const adminEmail =
+  process.env.ADMIN_EMAIL?.trim().toLowerCase() || null
+export const adminPassword = process.env.ADMIN_PASSWORD?.trim() || null
+export const adminMfaSecret =
+  process.env.ADMIN_MFA_SECRET?.trim().replace(/\s+/g, '').toUpperCase() || null
+if (adminMfaSecret) base32Decode(adminMfaSecret)
+export const adminConfigured = !!(adminEmail && adminPassword && adminMfaSecret)
+const rawAuthSecret =
+  process.env.AUTH_SECRET?.trim() ||
+  [adminEmail, adminPassword, adminMfaSecret, dashboardPassword]
+    .filter(Boolean)
+    .join(':')
+export const authSecret = rawAuthSecret
+  ? createHash('sha256').update('rankcast-auth:' + rawAuthSecret).digest('hex')
+  : null
+export const adminSecret = adminConfigured
+  ? createHash('sha256')
+      .update(
+        'rankcast-admin:' +
+          adminEmail +
+          ':' +
+          adminPassword +
+          ':' +
+          adminMfaSecret +
+          ':' +
+          (process.env.AUTH_SECRET?.trim() || ''),
+      )
+      .digest('hex')
+  : null
+export const effectiveOverlayKey =
+  overlayKey ||
+  (adminConfigured && authSecret
+    ? createHash('sha256')
+        .update('rankcast-owner-overlay:' + authSecret)
+        .digest('base64url')
+        .slice(0, 24)
+    : null)
 export class Problem extends Error {
   constructor(
     message: string,
