@@ -11,6 +11,11 @@ import {
   type StateCollection,
   type StateDocument,
 } from '../src/services/storage.service'
+import {
+  MongoUserStore,
+  type UserCollection,
+  type UserDocument,
+} from '../src/services/user.service'
 import { Controller } from '../src/services/controller'
 import { routes } from '../src/routes/api'
 import { AuthorizedProvider } from '../src/providers/authorized.provider'
@@ -181,6 +186,83 @@ test('MongoStore preserves LIVE history and WS across restart and re-verificatio
   expect(live2.view().stats?.streak).toBe(4)
   expect(live2.view().stats?.wins).toBe(4)
   expect(docs.get('LIVE')!.summary.streak).toBe(4)
+})
+
+test('MongoStore loads legacy BSON docs where optional match fields became null and never writes undefined keys', async () => {
+  const { collection, docs } = memoryCollection()
+  const store1 = new MongoStore(collection, 'LIVE')
+  await store1.load()
+
+  // Simulate legacy MongoDB BSON doc created without ignoreUndefined: true
+  const legacy = structuredClone(docs.get('LIVE')!)
+  const t = new Date().toISOString()
+  legacy.player = { name: 'Baim', level: 215, at: t, season: null }
+  legacy.sessions = [
+    {
+      id: 'sess-1',
+      start: t,
+      end: null,
+      baseline: { name: 'Baim', level: 214, at: t, season: null },
+      watermark: [],
+      checkpoint: null,
+      matches: [
+        {
+          id: 'star:' + t + ':214:215',
+          at: t,
+          season: null,
+          mode: 'RANKED',
+          final: true,
+          result: 'WIN',
+          after: 215,
+          bonus: null as unknown as boolean,
+          protection: null as unknown as boolean,
+          hero: null as unknown as string,
+          kda: null as unknown as string,
+          audit: [],
+        },
+      ],
+      points: [{ name: 'Baim', level: 215, at: t, season: null }],
+      achieved: false,
+      partial: false,
+      target: 236,
+    },
+  ]
+  docs.set('LIVE', legacy)
+
+  const store2 = new MongoStore(collection, 'LIVE')
+  await store2.load()
+  expect(store2.value.sessions[0].matches).toHaveLength(1)
+  expect('bonus' in store2.value.sessions[0].matches[0]).toBe(false)
+
+  // Re-commit strips any undefined/null optional fields
+  await store2.commit(store2.value)
+  const healed = docs.get('LIVE')!.sessions[0].matches[0]
+  expect('bonus' in healed).toBe(false)
+  expect('protection' in healed).toBe(false)
+
+  // Same check for MongoUserStore with note: null
+  const userDocs = new Map<string, UserDocument>()
+  const userCol = {
+    find: () => ({
+      toArray: async () => [...userDocs.values()].map((d) => structuredClone(d)),
+    }),
+    replaceOne: async (filter: { _id: string }, replacement: UserDocument) => {
+      userDocs.set(filter._id, structuredClone(replacement))
+      return { acknowledged: true }
+    },
+    deleteOne: async (filter: { _id: string }) => {
+      userDocs.delete(filter._id)
+      return { acknowledged: true }
+    },
+  } as unknown as UserCollection
+  const users = new MongoUserStore(userCol)
+  const created = await users.create({ name: 'User1', months: 1 })
+  expect('note' in userDocs.get(created.id)!).toBe(false)
+  ;(userDocs.get(created.id) as unknown as Record<string, unknown>).note = null
+  const usersReloaded = new MongoUserStore(userCol)
+  await usersReloaded.load()
+  expect(usersReloaded.findById(created.id)?.name).toBe('User1')
+  expect(usersReloaded.findById(created.id)?.note).toBeUndefined()
 })
 
 test('MongoStore rejects corrupted document without overwriting it', async () => {

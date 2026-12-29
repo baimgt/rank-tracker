@@ -1,6 +1,7 @@
 import { mkdir, readFile, open, rename, copyFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MongoClient, type Collection } from 'mongodb'
+import { ZodError } from 'zod'
 import { state, settings } from '../../../shared/src/schemas'
 import { rank } from '../../../shared/src/rank'
 import type { State, Mode } from '../../../shared/src/types'
@@ -81,6 +82,15 @@ export function log(d: State, message: string) {
   d.logs = [{ at: now(), message }, ...d.logs].slice(0, 100)
 }
 
+function sanitizeMatch(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw
+  const m = { ...(raw as Record<string, unknown>) }
+  for (const key of ['protection', 'bonus', 'hero', 'kda'] as const) {
+    if (m[key] === null) delete m[key]
+  }
+  return m
+}
+
 function migrate(raw: unknown): unknown {
   if (raw && typeof raw === 'object' && 'schemaVersion' in raw) {
     const obj = { ...(raw as Record<string, unknown>) }
@@ -88,6 +98,16 @@ function migrate(raw: unknown): unknown {
       obj.schemaVersion = 1
       obj.retention ??= 100
       obj.poll ??= 60
+    }
+    if (Array.isArray(obj.sessions)) {
+      obj.sessions = obj.sessions.map((s) => {
+        if (!s || typeof s !== 'object') return s
+        const sess = { ...(s as Record<string, unknown>) }
+        if (Array.isArray(sess.matches)) {
+          sess.matches = sess.matches.map(sanitizeMatch)
+        }
+        return sess
+      })
     }
     return obj
   }
@@ -230,11 +250,21 @@ export class MongoStore implements StateStore {
     let valid: State
     try {
       valid = state.parse(migrate(doc))
-    } catch {
+    } catch (err) {
+      const detail =
+        err instanceof ZodError && err.issues[0]
+          ? ' (' +
+            (err.issues[0].path.join('.') || 'root') +
+            ': ' +
+            err.issues[0].message +
+            ')'
+          : ''
       throw Error(
         'Data MongoDB untuk mode ' +
           this.mode +
-          ' tidak valid. Dokumen asli dipertahankan.',
+          ' tidak valid' +
+          detail +
+          '. Dokumen asli dipertahankan.',
       )
     }
     if (valid.mode !== this.mode)
@@ -244,15 +274,16 @@ export class MongoStore implements StateStore {
   async commit(next: State, _purge = false) {
     const valid = state.parse({ ...next, revision: this.value.revision + 1 })
     if (valid.mode !== this.mode) throw Error('mode')
+    const clean = JSON.parse(JSON.stringify(valid)) as State
     const doc: StateDocument = {
-      ...valid,
+      ...clean,
       _id: this.docId,
       tenantId: this.tenantId,
       updatedAt: new Date(),
-      summary: summarize(valid),
+      summary: summarize(clean),
     }
     await this.collection.replaceOne({ _id: this.docId }, doc, { upsert: true })
-    this.value = valid
+    this.value = clean
   }
 }
 
@@ -265,6 +296,7 @@ export async function createStorage(options: {
     const dbName = resolveDbName(options.mongoUri, options.mongoDb)
     const client = new MongoClient(options.mongoUri, {
       serverSelectionTimeoutMS: 10000,
+      ignoreUndefined: true,
     })
     try {
       await client.connect()

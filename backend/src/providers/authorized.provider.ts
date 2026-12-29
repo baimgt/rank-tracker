@@ -177,6 +177,12 @@ export function normalize(data: unknown, fallbackSeason?: string | null): Page {
         : fallbackSeason != null
           ? String(fallbackSeason)
           : null
+    const hero = r.hid_e?.n || undefined
+    const kda = [r.k, r.d, r.a].every(
+      (v) => typeof v === 'number' && Number.isInteger(v),
+    )
+      ? [r.k, r.d, r.a].join('/')
+      : undefined
     return [
       match.parse({
         id,
@@ -186,10 +192,8 @@ export function normalize(data: unknown, fallbackSeason?: string | null): Page {
         result,
         final: isFinal,
         after: null,
-        hero: r.hid_e?.n || undefined,
-        kda: [r.k, r.d, r.a].every((v) => typeof v === 'number' && Number.isInteger(v))
-          ? [r.k, r.d, r.a].join('/')
-          : undefined,
+        ...(hero ? { hero } : {}),
+        ...(kda ? { kda } : {}),
       }),
     ]
   })

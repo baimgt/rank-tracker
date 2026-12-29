@@ -124,6 +124,7 @@ abstract class BaseUserStore implements UserStore {
     const now = new Date()
     let code = generateAccessCode()
     while (this.findByCode(code)) code = generateAccessCode()
+    const note = input.note?.trim()
     const record = userSchema.parse({
       id: randomUUID(),
       name: input.name.trim(),
@@ -133,7 +134,7 @@ abstract class BaseUserStore implements UserStore {
       createdAt: now.toISOString(),
       expiresAt: addMonths(now, input.months).toISOString(),
       revoked: false,
-      note: input.note?.trim() || undefined,
+      ...(note ? { note } : {}),
     })
     await this.saveRecord(record)
     this.items.set(record.id, record)
@@ -161,14 +162,17 @@ abstract class BaseUserStore implements UserStore {
   ) {
     const existing = this.items.get(id)
     if (!existing) return null
-    const updated = userSchema.parse({
+    const next: Record<string, unknown> = {
       ...existing,
       ...(patch.revoked !== undefined ? { revoked: patch.revoked } : {}),
       ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
-      ...(patch.note !== undefined
-        ? { note: patch.note.trim() || undefined }
-        : {}),
-    })
+    }
+    if (patch.note !== undefined) {
+      const cleaned = patch.note.trim()
+      if (cleaned) next.note = cleaned
+      else delete next.note
+    }
+    const updated = userSchema.parse(next)
     await this.saveRecord(updated)
     this.items.set(id, updated)
     return updated
@@ -239,13 +243,16 @@ export class MongoUserStore extends BaseUserStore {
     const docs = await this.collection.find({}).toArray()
     this.items = new Map()
     for (const doc of docs) {
-      const parsed = userSchema.parse(doc)
+      const clean = { ...(doc as Record<string, unknown>) }
+      if (clean.note === null) delete clean.note
+      const parsed = userSchema.parse(clean)
       this.items.set(parsed.id, parsed)
     }
   }
 
   protected async saveRecord(record: UserRecord) {
-    await this.collection.replaceOne({ _id: record.id }, record, {
+    const clean = JSON.parse(JSON.stringify(record)) as UserRecord
+    await this.collection.replaceOne({ _id: record.id }, clean, {
       upsert: true,
     })
   }

@@ -169,7 +169,9 @@ export class Controller {
             final: true,
             result: won ? 'WIN' : 'LOSS',
             after: p.level,
-            bonus: won && starDiff !== null && starDiff > 1 ? true : undefined,
+            ...(won && starDiff !== null && starDiff > 1
+              ? { bonus: true }
+              : {}),
             audit: [],
           })
           fresh = ingest(s, [prov])

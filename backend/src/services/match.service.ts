@@ -27,12 +27,14 @@ export function ingest(s: Session, items: Match[]) {
       )
       if (prov) {
         byId.delete(prov.id)
-        byId.set(m.id, {
+        const mergedBonus = m.bonus ?? prov.bonus
+        const merged: Match = {
           ...m,
           after: m.after ?? prov.after,
-          bonus: m.bonus ?? prov.bonus,
           audit: prov.audit,
-        })
+        }
+        if (mergedBonus !== undefined) merged.bonus = mergedBonus
+        byId.set(m.id, merged)
         continue
       }
     }
